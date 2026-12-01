@@ -1,7 +1,6 @@
 ﻿namespace SportsUp.DTOs
 {
-    public class LoginDTO
+    public class LoginResponseDTO
     {
-        //LOGIN
     }
 }
