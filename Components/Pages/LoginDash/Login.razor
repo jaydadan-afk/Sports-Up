@@ -1,6 +1,8 @@
-﻿@page "/"
+﻿
+@page "/"
 @page "/login"
 @layout LoginLayout
+@using System.ComponentModel.DataAnnotations
 
 <PageTitle>Login - Sports Up</PageTitle>
 
@@ -8,43 +10,37 @@
 
     <!-- LEFT SIDE: LOGIN FORM -->
     <div class="login-left">
-
-        <div class="top-text">
-            <span>Welcome to Sports Up</span>
-        </div>
-
         <div class="login-content">
 
-            <div class="logo">
-                <h2>SPORTS <span>UP</span></h2>
-            </div>
-
             <h1>Welcome Back!</h1>
-
             <p class="subtitle">
-                Sign in to access your Sports Up account.
+                Sign in to access your Sports-Up account.
             </p>
 
             <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
 
+                <DataAnnotationsValidator />
+
                 <div class="input-group">
-                    <label>Email Address</label>
-                    <InputText class="form-input"
+                    <label for="email">Email Address</label>
+                    <InputText id="email"
+                               class="form-input"
                                @bind-Value="loginModel.Email"
-                               placeholder="example@email.com" />
+                               placeholder="Enter your email address" />
+                    <ValidationMessage For="@(() => loginModel.Email)" />
                 </div>
 
                 <div class="input-group">
-                    <label>Password</label>
-                    <InputText class="form-input"
+                    <label for="password">Password</label>
+                    <InputText id="password"
+                               class="form-input"
                                type="password"
                                @bind-Value="loginModel.Password"
                                placeholder="Enter your password" />
+                    <ValidationMessage For="@(() => loginModel.Password)" />
                 </div>
 
-                <div class="forgot-password">
-                    <a href="/forgot-password">Forgot Password?</a>
-                </div>
+               
 
                 <button type="submit" class="login-button">
                     Sign In
@@ -59,25 +55,22 @@
 
         </div>
 
-        <div class="bottom-text">
-            © 2026 Sports Up. All Rights Reserved.
-        </div>
-
     </div>
 
-    <!-- RIGHT SIDE: DESIGN PANEL -->
+    <!-- RIGHT SIDE: YOUR IMAGE -->
     <div class="login-right">
+        <div class="image-overlay"></div>
 
         <div class="right-content">
 
-            <div class="sports-icon">
-                SU
-            </div>
+            <h1 class="brand-title">
+                SPORTS<span>-UP</span>
+            </h1>
 
-            <h1>
+            <h2>
                 Play Together.<br />
                 Win Together.
-            </h1>
+            </h2>
 
             <p>
                 Bringing students together through
@@ -89,15 +82,12 @@
             </div>
 
         </div>
-
     </div>
 
 </div>
 
 @code {
-
     private LoginModel loginModel = new();
-
     private string? message;
 
     private void HandleLogin()
@@ -107,8 +97,11 @@
 
     public class LoginModel
     {
+        [Required(ErrorMessage = "Email address is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
         public string Email { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Password is required.")]
         public string Password { get; set; } = string.Empty;
     }
 }
