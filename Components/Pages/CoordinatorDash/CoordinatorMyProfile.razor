@@ -1,0 +1,160 @@
+﻿@page "/coordinator/profile"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services
+@using SportsUp.Services.Interfaces
+@inject ISportsCoordinatorService Coordinators
+@inject IAuthService Auth
+@inject UserSession Session
+
+<PageTitle>My Profile · Sports Up</PageTitle>
+
+<div class="rg">
+    <h1 class="rg-title">My Profile</h1>
+    <p class="rg-sub">Update your contact details and password. Your house and sports are managed by the Admin.</p>
+
+    <div class="rg-banner">
+        <span>@Department &nbsp;·&nbsp; Sports Coordinator</span>
+        <span class="rg-preview">Live data</span>
+    </div>
+
+    @if (notice is not null)
+    {
+        <div class="rg-notice">@notice</div>
+    }
+
+    @if (Profile is not null)
+    {
+        <div class="rg-card mp-card">
+            <h2 class="mp-title">Account details</h2>
+            <div class="rg-form">
+                <label>
+                    Full name
+                    <input type="text" @bind="name" @bind:event="oninput" />
+                </label>
+                <label>
+                    Email
+                    <input type="email" @bind="email" @bind:event="oninput" placeholder="name@example.com" />
+                </label>
+                <label>
+                    Username
+                    <input type="text" value="@Profile.Username" disabled />
+                </label>
+                <label>
+                    House / department
+                    <input type="text" value="@Profile.HouseName" disabled />
+                </label>
+            </div>
+
+            @if (profileError is not null)
+            {
+                <div class="rg-error">@profileError</div>
+            }
+
+            <div class="rg-foot">
+                <button type="button" class="rg-btn" @onclick="SaveProfile">Save changes</button>
+            </div>
+        </div>
+
+        <div class="rg-card mp-card">
+            <h2 class="mp-title">Assigned sports</h2>
+            @if (Profile.Sports.Count == 0)
+            {
+                <p class="mp-muted">No sports are assigned to you yet.</p>
+            }
+            else
+            {
+                <div class="mp-chips">
+                    @foreach (var s in Profile.Sports)
+                    {
+                        <span class="mp-chip">@s.Name</span>
+                    }
+                </div>
+            }
+            <p class="mp-muted">Assignment managed by Admin.</p>
+        </div>
+
+        <div class="rg-card mp-card">
+            <h2 class="mp-title">Change password</h2>
+            <div class="rg-form">
+                <label>
+                    Current password
+                    <input type="password" @bind="currentPassword" @bind:event="oninput" autocomplete="current-password" />
+                </label>
+                <label>
+                    New password
+                    <input type="password" @bind="newPassword" @bind:event="oninput" placeholder="At least 6 characters" autocomplete="new-password" />
+                </label>
+                <label>
+                    Confirm new password
+                    <input type="password" @bind="confirmPassword" @bind:event="oninput" autocomplete="new-password" />
+                </label>
+            </div>
+
+            @if (passwordError is not null)
+            {
+                <div class="rg-error">@passwordError</div>
+            }
+
+            <div class="rg-foot">
+                <button type="button" class="rg-btn" @onclick="ChangePassword">Update password</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private string name = "";
+    private string email = "";
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+    private string? profileError;
+    private string? passwordError;
+    private string? notice;
+
+    protected override void OnInitialized()
+    {
+        if (Profile is null) return;
+        name = Profile.Name;
+        email = Profile.Email;
+    }
+
+    private async Task SaveProfile()
+    {
+        notice = null;
+        profileError = null;
+        if (Profile is null) return;
+
+        if (string.IsNullOrWhiteSpace(name)) { profileError = "Full name is required."; return; }
+        if (!string.IsNullOrWhiteSpace(email) && (!email.Contains('@') || email.Trim().Contains(' ')))
+        { profileError = "Enter a valid email address."; return; }
+
+        await Coordinators.UpdateOwnProfileAsync(Profile.CoordinatorId, name, email);
+        Profile.Name = name.Trim();
+        Profile.Email = email.Trim();
+        notice = "Your profile was updated.";
+    }
+
+    private async Task ChangePassword()
+    {
+        notice = null;
+        passwordError = null;
+
+        var user = Session.User;
+        if (user is null) { passwordError = "Please sign in again."; return; }
+        if (string.IsNullOrEmpty(currentPassword)) { passwordError = "Enter your current password."; return; }
+        if (newPassword.Length < 6) { passwordError = "New password must be at least 6 characters."; return; }
+        if (newPassword != confirmPassword) { passwordError = "The new passwords do not match."; return; }
+
+        var ok = await Auth.ChangePasswordAsync(user.UserId, currentPassword, newPassword);
+        if (!ok) { passwordError = "Your current password is incorrect."; return; }
+
+        currentPassword = newPassword = confirmPassword = "";
+        notice = "Your password was changed.";
+    }
+}

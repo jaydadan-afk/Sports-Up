@@ -1,0 +1,481 @@
+﻿@page "/coordinator/results"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IMatchScheduleService Schedules
+@inject IMatchResultService ResultService
+@inject IAnnouncementService Announcements
+@inject IHouseService HouseService
+
+<PageTitle>Match Results · Sports Up</PageTitle>
+
+<style>
+    .cr { color: #1d1d3b; max-width: 1100px; }
+    .cr-head h1 { margin: 0; font-size: 1.875rem; font-weight: 700; line-height: 1.2; }
+    .cr-head p { margin: 6px 0 16px; font-size: 14px; color: #6b6c88; }
+
+    .cr-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .cr-house { padding: 5px 12px; font-size: 12px; font-weight: 700; color: #fff; background: #7c5cf0; border-radius: 999px; }
+    .cr-sport { padding: 5px 12px; font-size: 12px; font-weight: 500; color: #7c5cf0; background: #ece9fd; border-radius: 999px; }
+
+    .cr-toast { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 12px 16px; font-size: 13px; color: #16734a; background: #e3f5ec; border: 1px solid #c4e8d4; border-radius: 12px; }
+
+    /* ---- submit card ---- */
+    .cr-card { margin-bottom: 22px; background: #fff; border: 1px solid #e6e4f3; border-radius: 16px; box-shadow: 0 1px 3px rgba(21,23,58,.06), 0 10px 28px rgba(21,23,58,.06); }
+    .cr-submit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); overflow: hidden; }
+    .cr-intro { padding: 26px 26px; color: #fff; background: linear-gradient(160deg, #3c2a8f, #7c5cf0); }
+    .cr-intro h2 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 700; }
+    .cr-intro p { margin: 0 0 18px; font-size: 13px; line-height: 1.55; color: rgba(255,255,255,.85); }
+    .cr-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+    .cr-steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: rgba(255,255,255,.92); }
+    .cr-steps b { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; font-size: 12px; color: #4b34b4; background: #fff; border-radius: 50%; }
+
+    .cr-form { display: grid; gap: 16px; padding: 24px 26px; }
+    .cr-field { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #4b4870; }
+    .cr-field small { font-weight: 400; color: #8a88a3; }
+    .cr-field select, .cr-field input[type="text"] { width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; color: #1d1d3b; background: #faf9ff; border: 1px solid #ddd9f0; border-radius: 10px; }
+    .cr-field select:focus, .cr-field input:focus, .cr-num input:focus { outline: none; border-color: #7c5cf0; box-shadow: 0 0 0 3px rgba(124,92,240,.15); background: #fff; }
+
+    .cr-versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; }
+    .cr-num { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #4b4870; min-width: 0; }
+    .cr-num span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cr-num input { width: 100%; box-sizing: border-box; height: 56px; text-align: center; font: inherit; font-size: 26px; font-weight: 700; color: #1d1d3b; background: #faf9ff; border: 1px solid #ddd9f0; border-radius: 12px; }
+    .cr-dash { padding-bottom: 14px; font-size: 22px; color: #b9b7cc; }
+
+    .cr-preview { padding: 10px 14px; font-size: 13px; text-align: center; color: #4b4870; background: #f3f1fc; border-radius: 10px; }
+    .cr-preview strong { color: #5a3fd0; }
+
+    .cr-error { padding: 10px 14px; font-size: 13px; color: #b3261e; background: #fdecea; border-radius: 10px; }
+    .cr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .cr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 20px; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; color: #fff; background: #7c5cf0; border: 1px solid #7c5cf0; border-radius: 10px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+    .cr-btn:hover:not(:disabled) { background: #6a49e0; }
+    .cr-btn:disabled { opacity: .55; cursor: default; }
+    .cr-btn.ghost { color: #4b4870; background: #fff; border-color: #ddd9f0; }
+    .cr-btn.ghost:hover { color: #7c5cf0; border-color: #7c5cf0; background: #fff; }
+    .cr-btn.small { padding: 6px 12px; font-size: 12px; }
+    .cr-btn:focus-visible { outline: 2px solid #7c5cf0; outline-offset: 2px; }
+
+    /* ---- submissions ---- */
+    .cr-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .cr-list-head h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+    .cr-tabs { display: inline-flex; gap: 4px; padding: 4px; background: #f0eefa; border-radius: 10px; }
+    .cr-tab { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 600; color: #6b6c88; background: transparent; border: 0; border-radius: 7px; cursor: pointer; }
+    .cr-tab.on { color: #1d1d3b; background: #fff; box-shadow: 0 1px 4px rgba(21,23,58,.12); }
+    .cr-tab:focus-visible { outline: 2px solid #7c5cf0; }
+
+    .cr-rows { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+    .cr-row { --st: #e8a317; position: relative; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 10px 20px; padding: 14px 20px 14px 24px; border-bottom: 1px solid #f0eef7; }
+    .cr-row:last-child { border-bottom: 0; }
+    .cr-row:hover { background: #faf9fe; }
+    .cr-row::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--st); }
+    .cr-row.final { --st: #1f9d5b; }
+    .cr-row.returned { --st: #d9534f; }
+    .cr-match { font-size: 14px; font-weight: 700; }
+    .cr-sub { margin-top: 2px; font-size: 12px; color: #6b6c88; }
+    .cr-score { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: #5a3fd0; }
+    .cr-side { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .cr-badge { padding: 4px 11px; font-size: 11px; font-weight: 700; white-space: nowrap; color: #9a6410; background: #fff1d6; border-radius: 999px; }
+    .cr-badge.final { color: #17713f; background: #dcf5e7; }
+    .cr-badge.returned { color: #a8332f; background: #fde6e5; }
+    .cr-feedback { grid-column: 1 / -1; padding: 9px 12px; font-size: 12px; color: #7a2b27; background: #fdf0ef; border-radius: 8px; }
+    .cr-empty { padding: 36px 20px; text-align: center; font-size: 13px; color: #6b6c88; }
+
+    /* ---- details dialog ---- */
+    .cr-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(21,23,58,.5); }
+    .cr-dialog { width: 100%; max-width: 460px; padding: 22px; background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(21,23,58,.3); }
+    .cr-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .cr-dialog-head h3 { margin: 0; font-size: 1.125rem; }
+    .cr-x { font-size: 22px; line-height: 1; color: #6b6c88; background: none; border: 0; cursor: pointer; }
+    .cr-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0 0 18px; }
+    .cr-dl div { display: grid; gap: 3px; }
+    .cr-dl dt { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b6c88; }
+    .cr-dl dd { margin: 0; font-size: 14px; font-weight: 600; }
+    .cr-dl .wide { grid-column: 1 / -1; }
+
+    @@media (max-width: 860px) {
+        .cr-submit { grid-template-columns: 1fr; }
+        .cr-row { grid-template-columns: 1fr auto; }
+        .cr-row .cr-side { grid-column: 1 / -1; justify-content: space-between; }
+    }
+    @@media (max-width: 520px) {
+        .cr-form { padding: 18px; }
+        .cr-intro { padding: 20px 18px; }
+        .cr-row { grid-template-columns: 1fr; padding-right: 16px; }
+        .cr-btn { flex: 1 1 100%; }
+        .cr-btn.small { flex: 0 0 auto; }
+    }
+</style>
+
+<div class="cr">
+    <header class="cr-head">
+        <h1>Match Results</h1>
+        <p>Submit match results for Admin confirmation and view official results.</p>
+    </header>
+
+    <div class="cr-scope">
+        <span class="cr-house">@Department</span>
+        @foreach (var s in Profile?.Sports ?? new List<Sport>())
+        {
+            <span class="cr-sport">@s.Name</span>
+        }
+    </div>
+
+    @if (notice is not null)
+    {
+        <div class="cr-toast" role="status">@notice</div>
+    }
+
+    @* ---------- submit ---------- *@
+    <section class="cr-card cr-submit" id="submit">
+        <div class="cr-intro">
+            <h2>Submit a result</h2>
+            <p>Results become official only after the Admin confirms them. The submission date is recorded automatically.</p>
+            <ol class="cr-steps">
+                <li><b>1</b><span>Pick the match you played.</span></li>
+                <li><b>2</b><span>Enter your house's score and the opponent's score.</span></li>
+                <li><b>3</b><span>Send it. The Admin reviews it and either confirms or returns it with feedback.</span></li>
+            </ol>
+        </div>
+
+        <div class="cr-form">
+            <label class="cr-field">
+                Match
+                <select @bind="selectedKey">
+                    <option value="">@(completed.Any() ? "Select a match" : "No matches waiting for a result")</option>
+                    @foreach (var m in completed)
+                    {
+                        <option value="@m.Key">@m.Label</option>
+                    }
+                </select>
+            </label>
+
+            <div class="cr-versus">
+                <label class="cr-num">
+                    <span>@Department</span>
+                    <input type="number" min="0" placeholder="0" aria-label="@Department score" @bind="homeScore" />
+                </label>
+                <span class="cr-dash">–</span>
+                <label class="cr-num">
+                    <span>@(Current?.Opponent ?? "Opponent")</span>
+                    <input type="number" min="0" placeholder="0" aria-label="Opponent score" @bind="awayScore" />
+                </label>
+            </div>
+
+            @if (Current is not null && homeScore is not null && awayScore is not null)
+            {
+                <div class="cr-preview">@Outcome</div>
+            }
+
+            <label class="cr-field">
+                <span>Notes <small>(optional)</small></span>
+                <input type="text" maxlength="500" placeholder="Remarks for the Admin" @bind="notes" />
+            </label>
+
+            @if (error is not null)
+            {
+                <div class="cr-error" role="alert">@error</div>
+            }
+
+            <div class="cr-actions">
+                <button type="button" class="cr-btn" disabled="@busy" @onclick="Submit">@(busy ? "Submitting…" : "Submit to Admin")</button>
+                <a class="cr-btn ghost" href="/coordinator/standings">View sport standings</a>
+            </div>
+        </div>
+    </section>
+
+    @* ---------- submissions ---------- *@
+    <div class="cr-list-head">
+        <h2>Your submissions</h2>
+        <div class="cr-tabs" role="tablist">
+            @foreach (var t in new[] { ("", "All"), ("Pending", "Pending"), ("Final", "Official"), ("Returned", "Returned") })
+            {
+                var key = t.Item1;
+                <button type="button" role="tab" aria-selected="@(filter == key)" class="cr-tab @(filter == key ? "on" : "")" @onclick="() => filter = key">@t.Item2</button>
+            }
+        </div>
+    </div>
+
+    <div class="cr-card">
+        @if (Visible.Count == 0)
+        {
+            <p class="cr-empty">@(results.Count == 0 ? "No results submitted yet." : "No results in this view.")</p>
+        }
+        else
+        {
+            <ul class="cr-rows">
+                @foreach (var r in Visible)
+                {
+                    <li class="cr-row @r.Kind">
+                        <div>
+                            <div class="cr-match">@r.Match</div>
+                            <div class="cr-sub">@r.Sport · Submitted @r.Date</div>
+                        </div>
+                        <div class="cr-score">@r.Score</div>
+                        <div class="cr-side">
+                            <span class="cr-badge @r.Kind">@r.Status</span>
+                            @if (r.Kind == "returned")
+                            {
+                                <button type="button" class="cr-btn small" @onclick="() => Resubmit(r)">Fix &amp; resubmit</button>
+                            }
+                            <button type="button" class="cr-btn small ghost" @onclick="() => selected = r">Details</button>
+                        </div>
+                        @if (r.Kind == "returned" && !string.IsNullOrWhiteSpace(r.Note))
+                        {
+                            <div class="cr-feedback"><strong>Admin feedback:</strong> @r.Note</div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
+@if (selected is not null)
+{
+    <div class="cr-backdrop" @onclick="() => selected = null">
+        <div class="cr-dialog" role="dialog" aria-modal="true" aria-label="Match result" @onclick:stopPropagation>
+            <div class="cr-dialog-head">
+                <h3>@selected.Match</h3>
+                <button type="button" class="cr-x" aria-label="Close" @onclick="() => selected = null">&times;</button>
+            </div>
+            <dl class="cr-dl">
+                <div><dt>Sport</dt><dd>@selected.Sport</dd></div>
+                <div><dt>Score</dt><dd>@selected.Score</dd></div>
+                <div><dt>Submitted</dt><dd>@selected.Date</dd></div>
+                <div><dt>Status</dt><dd>@selected.Status</dd></div>
+                @if (!string.IsNullOrWhiteSpace(selected.Note))
+                {
+                    <div class="wide"><dt>@(selected.Kind == "returned" ? "Admin feedback" : "Your notes")</dt><dd>@selected.Note</dd></div>
+                }
+            </dl>
+            <div class="cr-actions">
+                @if (selected.Kind == "returned")
+                {
+                    <button type="button" class="cr-btn" @onclick="() => Resubmit(selected)">Fix &amp; resubmit</button>
+                }
+                <button type="button" class="cr-btn ghost" @onclick="() => selected = null">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private class ResultRow
+    {
+        public int MatchId { get; set; }
+        public string Match { get; set; } = "";
+        public string Sport { get; set; } = "";
+        public string Score { get; set; } = "";
+        public string Date { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string Kind { get; set; } = "pending";      // pending | final | returned
+        public string? Note { get; set; }
+    }
+
+    // a match this coordinator can send a result for: a schedule row, or an approved calendar event that has no row yet
+    private class OpenMatch
+    {
+        public string Key { get; set; } = "";
+        public int MatchId { get; set; }                    // 0 = still has to be created from the calendar event
+        public string Label { get; set; } = "";
+        public bool IsHome { get; set; }                    // is the coordinator's house the home team?
+        public string Opponent { get; set; } = "";
+        public string Sport { get; set; } = "";
+        public int SportId { get; set; }
+        public string Home { get; set; } = "";
+        public string Away { get; set; } = "";
+        public DateTime Date { get; set; }
+        public TimeSpan Start { get; set; }
+        public TimeSpan? End { get; set; }
+        public string? Venue { get; set; }
+        public string? Category { get; set; }
+    }
+
+    private List<ResultRow> results = new();
+    private List<OpenMatch> completed = new();
+
+    private ResultRow? selected;
+    private string selectedKey = "";
+    private string filter = "";
+    private int? homeScore;     // the coordinator's own house score
+    private int? awayScore;     // the opponent's score
+    private string? notes;
+    private string? error;
+    private string? notice;
+    private bool busy;
+
+    private OpenMatch? Current => completed.FirstOrDefault(m => m.Key == selectedKey);
+    private List<ResultRow> Visible => results.Where(r => filter == "" || (filter == "Pending" ? r.Kind == "pending" : filter == "Final" ? r.Kind == "final" : r.Kind == "returned")).ToList();
+
+    private string Outcome => homeScore > awayScore ? $"{Department} wins {homeScore}–{awayScore} against {Current!.Opponent}"
+                            : awayScore > homeScore ? $"{Current!.Opponent} wins {awayScore}–{homeScore} against {Department}"
+                            : $"Draw, {homeScore}–{awayScore}";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        if (Profile is null) return;
+
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        var schedule = (await Schedules.GetAsync(sportIds)).ToList();
+        var mine = schedule.Where(m => m.HomeHouseId == Profile.HouseId || m.AwayHouseId == Profile.HouseId).ToList();
+        var submitted = (await ResultService.GetAsync(sportIds)).ToList();
+
+        string Side(MatchSchedule m) => m.HomeHouseId == Profile.HouseId ? m.AwayHouseName : m.HomeHouseName;
+        string SportLabel(string sport, string? category) => string.IsNullOrWhiteSpace(category) ? sport : $"{sport} · {category}";
+
+        results = submitted
+            .Where(r => mine.Any(m => m.MatchId == r.MatchId))
+            .OrderByDescending(r => r.SubmittedAt)
+            .Select(r => new ResultRow
+            {
+                MatchId = r.MatchId,
+                Match = $"{r.HomeHouseName} vs {r.AwayHouseName}",
+                Sport = r.SportName,
+                Score = $"{r.HomeScore} – {r.AwayScore}",
+                Date = r.SubmittedAt.ToString("MMM dd, yyyy"),
+                Note = r.Status == "Returned" ? r.Feedback : r.Notes,
+                Kind = r.Status switch { "Confirmed" => "final", "Returned" => "returned", _ => "pending" },
+                Status = r.Status switch
+                {
+                    "Confirmed" => "Official",
+                    "Returned" => "Returned for revision",
+                    _ => "Pending Admin confirmation"
+                }
+            })
+            .ToList();
+
+        // every match of this house with no result yet (a returned one can be sent again)
+        var list = mine
+            .Where(m => m.Status != "Cancelled")
+            .Where(m => !submitted.Any(r => r.MatchId == m.MatchId && r.Status != "Returned"))
+            .Select(m => new OpenMatch
+            {
+                Key = $"m:{m.MatchId}",
+                MatchId = m.MatchId,
+                IsHome = m.HomeHouseId == Profile.HouseId,
+                Opponent = Side(m),
+                Sport = m.SportName,
+                SportId = m.SportId,
+                Date = m.MatchDate,
+                Label = $"{Department} vs {Side(m)} · {SportLabel(m.SportName, m.Category)} · {m.MatchDate:MMM dd, yyyy}"
+            })
+            .ToList();
+
+        // matches this coordinator published on the calendar (approved announcements) that are not in the schedule yet
+        try
+        {
+            foreach (var a in await Announcements.GetCalendarEventsAsync(Department))
+            {
+                if (a.EventDate is null || string.IsNullOrWhiteSpace(a.Home) || string.IsNullOrWhiteSpace(a.Away)) continue;
+
+                var isHome = string.Equals(a.Home!.Trim(), Department, StringComparison.OrdinalIgnoreCase);
+                var isAway = string.Equals(a.Away!.Trim(), Department, StringComparison.OrdinalIgnoreCase);
+                if (!isHome && !isAway) continue;
+
+                var sport = Profile.Sports.FirstOrDefault(s => string.Equals(s.Name, a.Sport?.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (sport is null) continue;                                   // not one of this coordinator's sports
+
+                var date = a.EventDate.Value.Date;
+                var home = a.Home!.Trim();
+                var away = a.Away!.Trim();
+                if (schedule.Any(m => m.MatchDate.Date == date && m.SportId == sport.SportId
+                        && string.Equals(m.HomeHouseName, home, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(m.AwayHouseName, away, StringComparison.OrdinalIgnoreCase))) continue;
+
+                var opponent = isHome ? away : home;
+                list.Add(new OpenMatch
+                {
+                    Key = $"a:{a.Id}",
+                    IsHome = isHome,
+                    Opponent = opponent,
+                    Sport = sport.Name,
+                    SportId = sport.SportId,
+                    Home = home,
+                    Away = away,
+                    Date = date,
+                    Start = a.StartTime ?? TimeSpan.Zero,
+                    End = a.EndTime,
+                    Venue = a.Venue,
+                    Category = a.Category,
+                    Label = $"{Department} vs {opponent} · {SportLabel(sport.Name, a.Category)} · {date:MMM dd, yyyy}"
+                });
+            }
+        }
+        catch (Exception) { /* announcements unavailable: the schedule rows above still show */ }
+
+        completed = list.OrderByDescending(m => m.Date).ToList();
+    }
+
+    private async Task Resubmit(ResultRow r)
+    {
+        selected = null;
+        selectedKey = $"m:{r.MatchId}";
+        homeScore = null; awayScore = null; error = null;
+        await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+    }
+
+    private async Task Submit()
+    {
+        notice = null;
+
+        var match = Current;
+        if (match is null) { error = "Select a match."; return; }
+        if (homeScore is null || awayScore is null || homeScore < 0 || awayScore < 0)
+        {
+            error = "Enter both scores (0 or higher).";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var matchId = match.MatchId;
+            if (matchId == 0)
+            {
+                // a calendar event with no schedule row yet: create the row first
+                var houses = await HouseService.GetAllAsync();
+                var homeRow = houses.FirstOrDefault(h => string.Equals(h.Name, match.Home, StringComparison.OrdinalIgnoreCase));
+                var awayRow = houses.FirstOrDefault(h => string.Equals(h.Name, match.Away, StringComparison.OrdinalIgnoreCase));
+                if (homeRow is null || awayRow is null) { error = "Both teams must be existing houses."; return; }
+
+                var created = new MatchSchedule
+                {
+                    SportId = match.SportId,
+                    HomeHouseId = homeRow.HouseId,
+                    AwayHouseId = awayRow.HouseId,
+                    MatchDate = match.Date.Date,
+                    StartTime = match.Start,
+                    EndTime = match.End,
+                    Venue = match.Venue,
+                    Category = string.IsNullOrWhiteSpace(match.Category) ? null : (match.Category.Length > 10 ? match.Category[..10] : match.Category),
+                    Status = "Completed"
+                };
+                var saveProblem = await Schedules.SaveAsync(created);       // fills in created.MatchId
+                if (saveProblem is not null) { error = saveProblem; return; }
+                matchId = created.MatchId;
+            }
+
+            // the table stores home / away, so put the coordinator's score on the right side
+            var home = match.IsHome ? homeScore.Value : awayScore.Value;
+            var away = match.IsHome ? awayScore.Value : homeScore.Value;
+
+            var problem = await ResultService.SubmitAsync(matchId, home, away, Profile?.CoordinatorId, notes);
+            if (problem is not null) { error = problem; return; }
+
+            notice = "The result was submitted for Admin confirmation.";
+            selectedKey = "";
+            notes = null; homeScore = null; awayScore = null; error = null;
+            filter = "";
+            await Load();
+        }
+        finally { busy = false; }
+    }
+}

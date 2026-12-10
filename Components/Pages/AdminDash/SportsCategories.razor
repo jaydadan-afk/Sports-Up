@@ -1,5 +1,217 @@
-﻿<h3>SportsCategories</h3>
+﻿@page "/admin/sports-categories"
+@inject IJSRuntime JS
+
+<PageTitle>Sport Categories · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Sport Categories</h1>
+            <p class="su-sub">Add and manage the groups your sports belong to.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="OpenAdd">+ Add category</button>
+    </div>
+
+    @if (mode != "")
+    {
+        <div class="su-card su-formcard">
+            <div class="su-card-head">
+                <h2>@(mode == "add" ? "Add category" : "Edit category")</h2>
+                <button type="button" class="su-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="su-form">
+                <label>
+                    Category name
+                    <input type="text" @bind="draft.Name" @bind:event="oninput" placeholder="e.g. Ball Games" />
+                </label>
+                <label>
+                    Status
+                    <select @bind="draft.Active">
+                        <option value="@true">Active</option>
+                        <option value="@false">Inactive</option>
+                    </select>
+                </label>
+                <label class="su-full">
+                    Description
+                    <input type="text" @bind="draft.Description" @bind:event="oninput" placeholder="Short description of this category" />
+                </label>
+
+                @if (error is not null)
+                {
+                    <div class="su-error su-full">@error</div>
+                }
+            </div>
+
+            <div class="su-form-foot">
+                <button type="button" class="su-btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="su-btn" @onclick="Save">@(mode == "add" ? "Add category" : "Save changes")</button>
+            </div>
+        </div>
+    }
+
+    <div class="su-bar">
+        <div class="su-filters">
+            <div class="su-search">
+                <span class="su-search-icon">&#8981;</span>
+                <input type="text" placeholder="Search categories…" @bind="search" @bind:event="oninput" />
+            </div>
+        </div>
+        <button type="button" class="su-btn-outline" @onclick="ExportCsv">&#8595; Export</button>
+    </div>
+
+    <div class="su-card">
+        <div class="su-card-head">
+            <h2>Sport categories</h2>
+            <span class="su-count">@Filtered.Count total</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr><th>Code</th><th>Category</th><th>Description</th><th>Sports</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Filtered)
+                {
+                    <tr>
+                        <td class="su-muted">@c.Code</td>
+                        <td class="su-strong">@c.Name</td>
+                        <td class="su-muted">@c.Description</td>
+                        <td>@c.Sports</td>
+                        <td><span class="su-badge @(c.Active ? "su-ok" : "su-off")">@(c.Active ? "Active" : "Inactive")</span></td>
+                        <td class="su-actions">
+                            <a href="#" @onclick="() => OpenEdit(c)" @onclick:preventDefault>Edit</a>
+                            <span class="su-dot">·</span>
+                            <a href="#" class="su-danger" @onclick="() => Delete(c)" @onclick:preventDefault>Delete</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Filtered.Any())
+                {
+                    <tr><td colspan="6" class="su-empty">No categories found. Try a different search.</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="su-foot-row">
+            <span class="su-muted su-small">Showing @Filtered.Count of @cats.Count categories</span>
+        </div>
+    </div>
+
+    <div class="su-note">
+        <h3>Before you delete a category</h3>
+        <p>Move or delete its sports first, so teams are not left registered under a category that no longer exists. To hide a category without deleting it, set it to Inactive.</p>
+    </div>
+</div>
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
 
 @code {
+    private class CategoryRow
+    {
+        public string Code { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public int Sports { get; set; }
+        public bool Active { get; set; } = true;
+    }
 
+    string search = "";
+
+    // TODO: replace with a plain SQL query (SqlConnection / SqlCommand) against SportsUpDb.
+    readonly List<CategoryRow> cats = new()
+    {
+        new() { Code = "CAT-01", Name = "Ball Games",    Description = "Basketball, volleyball, futsal and other team ball sports.", Sports = 6 },
+        new() { Code = "CAT-02", Name = "Racket Sports", Description = "Badminton and table tennis, singles and doubles.",           Sports = 3 },
+        new() { Code = "CAT-03", Name = "Track & Field", Description = "Running, relay and field events.",                           Sports = 3 },
+        new() { Code = "CAT-04", Name = "Combat Sports", Description = "Arnis and other martial arts events.",                       Sports = 1 },
+        new() { Code = "CAT-05", Name = "Mind Games",    Description = "Chess, quiz bowl and other strategy contests.",              Sports = 2 },
+        new() { Code = "CAT-06", Name = "Esports",       Description = "Competitive online games played at the ICT lab.",            Sports = 3 },
+    };
+
+    // ----- form state -----
+    string mode = "";            // "", "add", "edit"
+    CategoryRow? editing;
+    CategoryRow draft = new();
+    string? error;
+    string? notice;
+
+    List<CategoryRow> Filtered => cats
+        .Where(c => string.IsNullOrWhiteSpace(search)
+                 || c.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    string NextCode()
+    {
+        var max = cats.Select(c => int.TryParse(c.Code.Replace("CAT-", ""), out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        return $"CAT-{max + 1:00}";
+    }
+
+    void OpenAdd()
+    {
+        draft = new CategoryRow { Code = NextCode() };
+        editing = null; error = null; mode = "add";
+    }
+
+    void OpenEdit(CategoryRow c)
+    {
+        editing = c;
+        draft = new CategoryRow { Code = c.Code, Name = c.Name, Description = c.Description, Sports = c.Sports, Active = c.Active };
+        error = null; mode = "edit";
+    }
+
+    void CloseForm() { mode = ""; editing = null; error = null; }
+
+    void Save()
+    {
+        draft.Name = draft.Name.Trim();
+        draft.Description = draft.Description.Trim();
+
+        if (draft.Name == "") { error = "Category name is required."; return; }
+        if (cats.Any(c => c != editing && c.Name.Equals(draft.Name, StringComparison.OrdinalIgnoreCase)))
+        { error = "A category with this name already exists."; return; }
+
+        if (mode == "add")
+        {
+            cats.Add(draft);
+            search = "";
+            _ = Notify($"{draft.Name} added.");
+        }
+        else if (editing is not null)
+        {
+            editing.Name = draft.Name;
+            editing.Description = draft.Description;
+            editing.Active = draft.Active;
+            _ = Notify($"{editing.Name} updated.");
+        }
+        CloseForm();
+    }
+
+    async Task Delete(CategoryRow c)
+    {
+        if (c.Sports > 0)
+        {
+            _ = Notify($"{c.Name} still has {c.Sports} sport(s). Move or delete them first.");
+            return;
+        }
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {c.Name}? This cannot be undone.")) return;
+
+        cats.Remove(c);
+        if (editing == c) CloseForm();
+        _ = Notify($"{c.Name} deleted.");
+    }
+
+    async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3000);
+        notice = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    void ExportCsv() { /* export Filtered to CSV */ }
 }

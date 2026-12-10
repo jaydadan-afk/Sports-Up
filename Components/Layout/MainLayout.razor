@@ -1,14 +1,61 @@
-﻿
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
+@using SportsUp.Models
+@using SportsUp.Services
+@inject UserSession Session
+@inject NavigationManager Nav
 
-<div class="page-layout">
+@if (!ready)
+{
+    <div style="padding:40px;font-family:inherit;color:#6b6c88;">Loading…</div>
+}
+else
+{
+    <div class="shell"> 
+        <NavMenu /> 
 
-    <aside class="sidebar">
-        <NavMenu />
-    </aside>
+        <div class="main">
+            <header class="topbar">
+                <div class="topbar-right">
+                    <select class="ay-select">
+                        <option>AY 2026–2027</option>
+                        <option>AY 2025–2026</option>
+                    </select>
+                    <Icon Name="bell" Size="16" />
+                    <span class="who">@(Session.User?.DisplayName ?? "Admin")</span>
+                </div>
+            </header>
 
-    <main class="main-content">
-        @Body
-    </main>
+            <div class="content">
+                @Body
+            </div>
 
+            <footer class="foot">
+                <span>SPORTS UP / CAMPUS INTRAMURALS</span>
+                <span>Academic year 2026–2027</span>
+            </footer>
+        </div>
+    </div>
+}
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private bool ready;
+
+    // Only a signed-in Admin may see the admin pages; everybody else is sent where they belong.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var user = await Session.RestoreAsync();
+        if (user is null) { Nav.NavigateTo("login"); return; }
+        if (user.Role != Roles.Admin) { Nav.NavigateTo(UserSession.HomeFor(user.Role)); return; }
+
+        ready = true;
+        StateHasChanged();
+    }
+}

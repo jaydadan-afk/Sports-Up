@@ -1,0 +1,162 @@
+/* Assigned Sports page only (scoped to MyAssignedSports.razor). */
+
+.as {
+    color: #1d1d3b;
+}
+
+    .as a {
+        text-decoration: none;
+    }
+
+.as-title {
+    margin: 0;
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.as-sub {
+    margin: 8px 0 18px;
+    font-size: 14px;
+    color: #6b6c88;
+}
+
+.as-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    background: #f2effe;
+    border: 1px solid #e4defa;
+    border-radius: 10px;
+    font-size: 12px;
+    color: #7c5cf0;
+}
+
+    .as-banner .as-preview {
+        color: #6b6c88;
+        font-size: 11px;
+    }
+
+.as-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+@media (max-width: 1000px) {
+    .as-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.as-card {
+    background: #fff;
+    border: 1px solid #e6e4f3;
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(21,23,58,.06), 0 4px 14px rgba(21,23,58,.04);
+}
+
+.as-name {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.as-detail {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: #6b6c88;
+}
+
+.as-dept {
+    margin: 16px 0 0;
+    font-size: 13px;
+}
+
+.as-stats {
+    display: flex;
+    gap: 36px;
+    margin-top: 22px;
+}
+
+.as-num {
+    display: block;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.as-label {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #6b6c88;
+}
+
+.as-managed {
+    margin: 20px 0 14px;
+    font-size: 11px;
+    color: #6b6c88;
+}
+
+.as-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.as-btn {
+    display: inline-block;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid #7c5cf0;
+    background: #7c5cf0;
+    color: #fff !important;
+}
+
+    .as-btn:hover {
+        opacity: .9;
+    }
+
+    .as-btn.outline {
+        background: #fff;
+        border-color: #d8d5ee;
+        color: #1d1d3b !important;
+    }
+
+        .as-btn.outline:hover {
+            background: #f6f5fd;
+            opacity: 1;
+        }
+
+.as-info {
+    background: #fff;
+    border: 1px solid #e6e4f3;
+    border-radius: 14px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 3px rgba(21,23,58,.06), 0 4px 14px rgba(21,23,58,.04);
+}
+
+    .as-info h2 {
+        margin: 0 0 14px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .as-info p {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: #6b6c88;
+    }
+
+        .as-info p:last-child {
+            margin-bottom: 0;
+        }

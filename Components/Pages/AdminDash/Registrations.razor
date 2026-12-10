@@ -1,5 +1,302 @@
-﻿<h3>Registrations</h3>
+﻿@page "/admin/registrations"
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IAccountService Accounts
+@inject IJSRuntime JS
+
+<PageTitle>Registrations · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Registrations</h1>
+            <p class="su-sub">Approve student accounts so they can sign in and use the system.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="OpenAdd">+ Add registration</button>
+    </div>
+
+    <div class="su-bar">
+        <div class="su-search">
+            <input type="text" placeholder="Search student name or username…"
+                   @bind="searchText" @bind:event="oninput" @bind:after="ResetPage" />
+        </div>
+        <div class="rg-tabs" role="tablist">
+            @foreach (var (key, label) in tabs)
+            {
+                var k = key;
+                <button type="button" role="tab" aria-selected="@(tab == k)" class="rg-tab @(tab == k ? "on" : "")" @onclick="() => SetTab(k)">
+                    @label <span class="rg-tab-count">@CountOf(k)</span>
+                </button>
+            }
+        </div>
+    </div>
+
+    <section class="su-list">
+        <div class="su-list-head">
+            <h2>@TabTitle</h2>
+            <span class="su-count">@Filtered.Count @(Filtered.Count == 1 ? "account" : "accounts")</span>
+        </div>
+
+        <div class="su-table-wrap">
+            <table class="su-table">
+                <thead>
+                    <tr>
+                        <th>Student name</th>
+                        <th>Username</th>
+                        <th>Requested</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in PagedRows)
+                    {
+                        <tr>
+                            <td class="su-strong">@r.Student</td>
+                            <td>@r.Username</td>
+                            <td>@r.CreatedAt.ToString("MMM d, yyyy")</td>
+                            <td><span class="su-badge @BadgeClass(r.Status)">@StatusLabel(r.Status)</span></td>
+                            <td class="su-actions">
+                                @if (r.Status != "Active")
+                                {
+                                    <a href="#" class="su-approve" @onclick='() => SetStatus(r, "Active")' @onclick:preventDefault>Approve</a>
+                                    <span class="su-dot">·</span>
+                                }
+                                @if (r.Status != "Declined")
+                                {
+                                    <a href="#" class="su-danger" @onclick='() => SetStatus(r, "Declined")' @onclick:preventDefault>Decline</a>
+                                    <span class="su-dot">·</span>
+                                }
+                                <a href="#" @onclick="() => OpenEdit(r)" @onclick:preventDefault>Edit</a>
+                                <span class="su-dot">·</span>
+                                <a href="#" class="su-danger" @onclick="() => Delete(r)" @onclick:preventDefault>Delete</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!PagedRows.Any())
+                    {
+                        <tr><td colspan="5" class="su-empty">@(tab == "Pending" ? "No accounts are waiting for approval." : "Nothing to show here.")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="su-foot-row">
+            <span class="su-small">
+                Showing @(Filtered.Count == 0 ? 0 : (currentPage - 1) * PageSize + 1)–@Math.Min(currentPage * PageSize, Filtered.Count) of @Filtered.Count records
+            </span>
+            <div class="su-pager">
+                <button type="button" class="su-page-btn" disabled="@(currentPage <= 1)" @onclick="() => GoTo(currentPage - 1)">&#8249;</button>
+                @for (var p = 1; p <= TotalPages; p++)
+                {
+                    var pageNumber = p;
+                    <button type="button" class="su-page-btn @(pageNumber == currentPage ? "su-active" : "")" @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+                }
+                <button type="button" class="su-page-btn" disabled="@(currentPage >= TotalPages)" @onclick="() => GoTo(currentPage + 1)">&#8250;</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+@* ================= Add / Edit modal ================= *@
+@if (mode != "")
+{
+    <div class="su-backdrop" @onclick="CloseForm">
+        <div class="su-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <div class="su-modal-head">
+                <h2>@(mode == "add" ? "Add student account" : "Edit student account")</h2>
+                <button type="button" class="su-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="su-modal-body">
+                <label>
+                    Student name
+                    <input type="text" @bind="draft.Student" @bind:event="oninput" placeholder="e.g. Isabella Reyes" />
+                </label>
+                <label>
+                    Username
+                    <input type="text" @bind="draft.Username" @bind:event="oninput" placeholder="e.g. isabella.reyes" autocomplete="off" />
+                </label>
+                <label>
+                    Password
+                    <input type="password" @bind="password" @bind:event="oninput"
+                           placeholder="@(mode == "add" ? "At least 6 characters" : "Leave blank to keep the current password")"
+                           autocomplete="new-password" />
+                </label>
+
+                @if (error is not null)
+                {
+                    <div class="su-error">@error</div>
+                }
+            </div>
+
+            <div class="su-modal-foot">
+                <button type="button" class="su-btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="su-btn" @onclick="Save">@(mode == "add" ? "Add registration" : "Save changes")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
 
 @code {
+    // One student sign-in account. New accounts start as Pending; the Admin approves (Active) or declines them.
+    private sealed class Entry
+    {
+        public int UserId { get; set; }
+        public string Student { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Status { get; set; } = "Pending";    // Pending / Active / Declined
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
+    }
 
+    private List<Entry> rows = new();
+
+    private readonly (string Key, string Label)[] tabs =
+    {
+        ("Pending", "Pending"), ("Active", "Approved"), ("Declined", "Declined")
+    };
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        var accounts = await Accounts.GetStudentAccountsAsync();
+        rows = accounts.Select(a => new Entry
+        {
+            UserId = a.UserId,
+            Student = a.FullName,
+            Username = a.Username,
+            Status = a.Status,
+            CreatedAt = a.CreatedAt
+        }).ToList();
+    }
+
+    // ----- list state -----
+    private string tab = "Pending";
+    private string searchText = "";
+    private int currentPage = 1;
+    private const int PageSize = 8;
+
+    // ----- modal state -----
+    private string mode = "";            // "", "add", "edit"
+    private Entry? editing;
+    private Entry draft = new();
+    private string password = "";
+    private string? error;
+    private string? notice;
+
+    private string TabTitle => tab switch
+    {
+        "Active" => "Approved accounts",
+        "Declined" => "Declined accounts",
+        _ => "Waiting for approval"
+    };
+
+    private int CountOf(string status) => rows.Count(r => r.Status == status);
+    private void SetTab(string key) { tab = key; currentPage = 1; }
+
+    private static string BadgeClass(string status) => status switch
+    {
+        "Active" => "su-ok",
+        "Declined" => "su-off",
+        _ => "su-warn"
+    };
+
+    private static string StatusLabel(string status) => status switch
+    {
+        "Active" => "Approved",
+        _ => status
+    };
+
+    private List<Entry> Filtered => rows
+        .Where(r => r.Status == tab)
+        .Where(r => string.IsNullOrWhiteSpace(searchText)
+                    || r.Student.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || r.Username.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(r => r.CreatedAt)
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+    private IEnumerable<Entry> PagedRows => Filtered.Skip((currentPage - 1) * PageSize).Take(PageSize);
+
+    private void ResetPage() => currentPage = 1;
+    private void GoTo(int page) => currentPage = Math.Clamp(page, 1, TotalPages);
+    private void FixPage() => currentPage = Math.Clamp(currentPage, 1, TotalPages);
+
+    // ----- add / edit -----
+    private void OpenAdd()
+    {
+        draft = new Entry();
+        password = "";
+        editing = null; error = null; mode = "add";
+    }
+
+    private void OpenEdit(Entry r)
+    {
+        editing = r;
+        draft = new Entry { UserId = r.UserId, Student = r.Student, Username = r.Username };
+        password = "";
+        error = null; mode = "edit";
+    }
+
+    private void CloseForm() { mode = ""; editing = null; password = ""; error = null; }
+
+    private async Task Save()
+    {
+        string? problem;
+        if (mode == "add")
+            problem = await Accounts.CreateStudentAsync(draft.Student, draft.Username, password);
+        else
+            problem = await Accounts.UpdateStudentAsync(draft.UserId, draft.Student, draft.Username, password);
+
+        if (problem is not null) { error = problem; return; }
+
+        var added = mode == "add";
+        var name = draft.Student.Trim();
+        await Load();
+        if (added) { searchText = ""; tab = "Pending"; currentPage = 1; }
+        CloseForm();
+        _ = Notify(added ? $"Account for {name} added. It is waiting for approval." : $"Account for {name} updated.");
+    }
+
+    // ----- approve / decline / delete -----
+    private async Task SetStatus(Entry r, string status)
+    {
+        await Accounts.SetStatusAsync(r.UserId, status);
+        await Load();
+        FixPage();
+        _ = Notify(status == "Active"
+            ? $"{r.Student} approved. They can now sign in."
+            : $"{r.Student} declined.");
+    }
+
+    private async Task Delete(Entry r)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {r.Student}'s account?")) return;
+
+        var problem = await Accounts.DeleteAsync(r.UserId);
+        if (problem is not null) { _ = Notify(problem); return; }
+
+        if (editing == r) CloseForm();
+        await Load();
+        FixPage();
+        _ = Notify($"Account for {r.Student} deleted.");
+    }
+
+    // ----- small pop-up message -----
+    private async Task Notify(string message)
+    {
+        notice = message;
+        StateHasChanged();
+        await Task.Delay(3000);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
 }

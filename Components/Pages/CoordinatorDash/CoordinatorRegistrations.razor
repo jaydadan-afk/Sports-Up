@@ -1,0 +1,226 @@
+﻿@page "/coordinator/registrations"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IRegistrationService RegistrationService
+
+<PageTitle>Registrations · Sports Up</PageTitle>
+
+<div class="rg">
+    <h1 class="rg-title">Registrations</h1>
+    <p class="rg-sub">Verify registrations and manage participation in your assigned sports.</p>
+
+    <div class="rg-banner">
+        <span>@Department &nbsp;·&nbsp; Assigned @string.Join(" and ", Profile?.Sports.Select(s => s.Name) ?? Enumerable.Empty<string>()) only</span>
+        <span class="rg-preview">Live data</span>
+    </div>
+
+    <div class="rg-card rg-intro">
+        <h2>Verify and manage participation</h2>
+        <p>Students register for a sport and the registration shows up here as Pending. You can approve it, edit it, or delete it.</p>
+        <button type="button" class="rg-btn outline" @onclick="TogglePermissions">View permission details</button>
+
+        @if (showPermissions)
+        {
+            <ul class="rg-perms">
+                <li>New student registrations arrive as Pending.</li>
+                <li>Approve a pending registration for your department and assigned sports.</li>
+                <li>Edit or delete a student's registration.</li>
+                <li>Submit match results. The Admin confirms them.</li>
+                <li>Official records remain under Admin control.</li>
+            </ul>
+        }
+    </div>
+
+    @if (notice is not null)
+    {
+        <div class="rg-notice">@notice</div>
+    }
+
+    <div class="rg-card rg-tablecard">
+        <div class="rg-table-wrap">
+            <table class="rg-table">
+                <thead>
+                    <tr>
+                        <th>STUDENT</th>
+                        <th>SPORT</th>
+                        <th>DEPARTMENT</th>
+                        <th>STATUS</th>
+                        <th>SUBMITTED</th>
+                        <th>ACTION</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in items)
+                    {
+                        <tr>
+                            <td>@r.StudentName</td>
+                            <td>@r.SportName</td>
+                            <td>@Department</td>
+                            <td><span class="rg-badge @(r.Status == "Approved" ? "ok" : "pending")">@r.Status</span></td>
+                            <td>@r.RegisteredAt.ToString("MMM dd, yyyy")</td>
+                            <td>
+                                <div class="rg-actions">
+                                    @if (r.Status == "Pending")
+                                    {
+                                        <button type="button" class="rg-btn small" @onclick="() => Approve(r)">Approve</button>
+                                    }
+                                    <button type="button" class="rg-btn small outline" @onclick="() => OpenManage(r)">Edit / delete</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (items.Count == 0)
+                    {
+                        <tr><td colspan="6" class="rg-empty">No registrations to show.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="rg-totals">@PendingTotal pending registrations across assigned sports</p>
+</div>
+
+@* ---------- edit / delete popup ---------- *@
+@if (selected is not null)
+{
+    <div class="rg-overlay" @onclick="Close">
+        <div class="rg-modal" @onclick:stopPropagation="true">
+            @if (mode == "delete")
+            {
+                <h2>Delete registration?</h2>
+                <p class="rg-warn"><strong>@selected.StudentName</strong>'s registration for @selected.SportName will be deleted. This cannot be undone.</p>
+                <div class="rg-foot">
+                    <button type="button" class="rg-btn outline" @onclick="BackToManage">Back</button>
+                    <button type="button" class="rg-btn danger" @onclick="ConfirmDelete">Delete</button>
+                </div>
+            }
+            else
+            {
+                <div class="rg-modal-head">
+                    <h2>Edit registration</h2>
+                    <button type="button" class="rg-x" aria-label="Close" @onclick="Close">&times;</button>
+                </div>
+
+                <div class="rg-form">
+                    <label>
+                        Student
+                        <input type="text" value="@selected.StudentName" disabled />
+                    </label>
+                    <label>
+                        Sport
+                        <select @bind="draftSportId">
+                            @foreach (var s in sports)
+                            {
+                                <option value="@s.SportId">@s.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Department
+                        <input type="text" value="@Department" disabled />
+                    </label>
+                    <label>
+                        Status
+                        <input type="text" value="@selected.Status" disabled />
+                    </label>
+                </div>
+
+                @if (error is not null)
+                {
+                    <div class="rg-error">@error</div>
+                }
+
+                <div class="rg-foot spread">
+                    <button type="button" class="rg-btn danger-outline" @onclick="AskDelete">Delete registration</button>
+                    <div class="rg-foot-right">
+                        <button type="button" class="rg-btn outline" @onclick="Close">Cancel</button>
+                        <button type="button" class="rg-btn" @onclick="Save">Save changes</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private List<Sport> sports => Profile?.Sports ?? new List<Sport>();
+    private List<Registration> items = new();
+
+    private int PendingTotal => items.Count(r => r.Status == "Pending");
+
+    private bool showPermissions;
+    private string mode = "manage";           // "manage" or "delete"
+    private Registration? selected;
+    private int draftSportId;
+    private string? error;
+    private string? notice;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    // only this coordinator's house and assigned sports are ever loaded
+    private async Task Load()
+    {
+        if (Profile is null) return;
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        items = await RegistrationService.GetAsync(Profile.HouseId, sportIds);
+    }
+
+    private async Task Approve(Registration r)
+    {
+        await RegistrationService.SetStatusAsync(r.RegistrationId, "Approved");
+        notice = $"{r.StudentName}'s registration for {r.SportName} was approved.";
+        await Load();
+    }
+
+    private void OpenManage(Registration r)
+    {
+        selected = r;
+        draftSportId = r.SportId;
+        mode = "manage";
+        error = null;
+        notice = null;
+    }
+
+    private void Close() { selected = null; error = null; }
+    private void TogglePermissions() => showPermissions = !showPermissions;
+    private void BackToManage() => mode = "manage";
+    private void AskDelete() => mode = "delete";
+
+    private async Task Save()
+    {
+        if (selected is null) return;
+
+        // a coordinator may only move a registration to one of their own sports
+        if (!sports.Any(s => s.SportId == draftSportId))
+        {
+            error = "Choose one of your assigned sports.";
+            return;
+        }
+
+        var problem = await RegistrationService.UpdateAsync(selected.RegistrationId, draftSportId, selected.Category);
+        if (problem is not null)
+        {
+            error = problem;
+            return;
+        }
+
+        notice = $"{selected.StudentName}'s registration was updated.";
+        Close();
+        await Load();
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (selected is null) return;
+        await RegistrationService.DeleteAsync(selected.RegistrationId);
+        notice = $"{selected.StudentName}'s registration was deleted.";
+        Close();
+        await Load();
+    }
+}

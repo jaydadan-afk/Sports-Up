@@ -1,5 +1,591 @@
-﻿<h3>Houses</h3>
+﻿@page "/admin/houses"
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IHouseService HouseService
+@inject IStudentService StudentService
+@inject IHouseStandingService StandingService
+@inject ISportsCoordinatorService CoordinatorService
+@inject IJSRuntime JS
+
+<PageTitle>Houses · Sports Up</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Houses</h1>
+        <p class="sub">Manage each house's name, coordinator assignments, and house information.</p>
+    </div>
+    <button type="button" class="btn-primary add-btn" @onclick="OpenAdd">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" /></svg>
+        Add House
+    </button>
+</div>
+
+@if (loadError is not null)
+{
+    <div class="error">@loadError</div>
+}
+
+<section class="stats" aria-label="Summary">
+    <div class="stat">
+        <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 13.7c2.5.2 4.5 2 4.5 4.8" /></svg>
+        </span>
+        <div><span class="stat-label">Total students</span><strong>@totalStudents.ToString("N0")</strong></div>
+    </div>
+    <div class="stat">
+        <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4" /><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" /></svg>
+        </span>
+        <div><span class="stat-label">Assigned coordinators</span><strong>@assignedCoordinators</strong></div>
+    </div>
+    <div class="stat">
+        <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" /></svg>
+        </span>
+        <div><span class="stat-label">Active houses</span><strong>@houses.Count(h => h.Status == "Active")</strong></div>
+    </div>
+</section>
+
+<section class="directory">
+    <div class="dir-head">
+        <h2>House Directory</h2>
+        <span class="ay">Academic Year <b>2026-2027</b></span>
+    </div>
+
+    <div class="tools">
+        <label class="search">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6" fill="none" /><path d="m13.5 13.5 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <input type="search" placeholder="Search house..." aria-label="Search houses" @bind="search" @bind:event="oninput" />
+        </label>
+        <select class="filter" aria-label="Filter houses" @bind="statusFilter">
+            <option value="">All houses</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+        </select>
+    </div>
+
+    @if (houses.Count == 0)
+    {
+        <div class="empty">No houses yet. Click “Add House” to create the first one.</div>
+    }
+    else if (visible.Count == 0)
+    {
+        <div class="empty">No houses match your search.</div>
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var h in visible)
+            {
+                var sports = SportsOf(h);
+                <article class="house-card @(h.Status == "Active" ? "" : "inactive")">
+                    <div class="logo">
+                        <span class="letter">@Initial(h.Name)</span>
+                        @if (!string.IsNullOrWhiteSpace(h.LogoUrl))
+                        {
+                            <img @key="h.LogoUrl" src="@h.LogoUrl" alt="" onerror="this.style.display='none'" />
+                        }
+                    </div>
+
+                    <div class="body">
+                        <div class="top">
+                            <div class="who">
+                                <h3>@h.Name</h3>
+                                <p class="coord">Coordinator: <span>@(CoordinatorOf(h)?.Name ?? "Not assigned")</span></p>
+                            </div>
+
+                            <span class="pill @(h.Status == "Active" ? "on" : "off")">@h.Status</span>
+
+                            <div class="menu-wrap">
+                                <button type="button" class="dots" aria-label="More actions for @h.Name" aria-haspopup="menu" aria-expanded="@(menuFor == h.HouseId)" @onclick="() => ToggleMenu(h.HouseId)">
+                                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.7" fill="currentColor" /><circle cx="10" cy="10" r="1.7" fill="currentColor" /><circle cx="16" cy="10" r="1.7" fill="currentColor" /></svg>
+                                </button>
+                                @if (menuFor == h.HouseId)
+                                {
+                                    <div class="menu-shield" @onclick="() => menuFor = 0"></div>
+                                    <div class="menu" role="menu">
+                                        <button type="button" role="menuitem" @onclick="() => OpenEdit(h)">Edit house</button>
+                                        <button type="button" role="menuitem" @onclick="() => ToggleStatus(h)">@(h.Status == "Active" ? "Set inactive" : "Set active")</button>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="bottom">
+                            <div class="meta">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 13.7c2.5.2 4.5 2 4.5 4.8" /></svg>
+                                <div><span>Students</span><strong>@h.Students.ToString("N0")</strong></div>
+                            </div>
+                            <div class="meta sports">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4" /><path d="M6 5h11l-2.5 3.5L17 12H6" /></svg>
+                                <div><span>Assigned sports</span><strong>@(sports.Count == 0 ? "None yet" : string.Join(" · ", sports))</strong></div>
+                            </div>
+                            <button type="button" class="btn-outline details" @onclick="() => OpenDetails(h)">
+                                View details
+                                <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@* ================= House details ================= *@
+@if (detail is not null)
+{
+    <div class="hm-backdrop" @onclick="CloseDetails">
+        <div class="hm-modal" role="dialog" aria-modal="true" aria-label="House details" @onclick:stopPropagation>
+            <div class="dt-head">
+                <div class="logo small">
+                    <span class="letter">@Initial(detail.Name)</span>
+                    @if (!string.IsNullOrWhiteSpace(detail.LogoUrl))
+                    {
+                        <img @key="detail.LogoUrl" src="@detail.LogoUrl" alt="" onerror="this.style.display='none'" />
+                    }
+                </div>
+                <div>
+                    <h2>@detail.Name</h2>
+                    <p class="modal-sub tight">Coordinator: @(CoordinatorOf(detail)?.Name ?? "Not assigned")</p>
+                </div>
+                <span class="pill @(detail.Status == "Active" ? "on" : "off")">@detail.Status</span>
+            </div>
+
+            <div class="nums">
+                <div class="num"><strong>@detail.Students.ToString("N0")</strong><span>Students</span></div>
+                <div class="num"><strong>@detail.Points.ToString("N0")</strong><span>Points</span></div>
+                <div class="num"><strong>@detail.Medals.ToString("N0")</strong><span>Medals</span></div>
+            </div>
+            <div class="track"><div class="fill" style="width:@(Percent(detail))%"></div></div>
+
+            <p class="dt-sports"><span>Assigned sports</span>@(SportsOf(detail).Count == 0 ? "None yet" : string.Join(" · ", SportsOf(detail)))</p>
+
+            <div class="modal-actions">
+                <span class="spacer"></span>
+                <button type="button" class="btn-outline" @onclick="CloseDetails">Close</button>
+                <button type="button" class="btn-primary" @onclick="() => OpenEdit(detail)">Edit house</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* ================= Add / Edit house modal ================= *@
+@if (mode != "")
+{
+    <div class="hm-backdrop" @onclick="CloseForm">
+        <div class="hm-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <h2>@(mode == "add" ? "Add house" : "Edit house")</h2>
+            <p class="modal-sub">Points, medals and student count update automatically from match results and student assignments.</p>
+
+            <label class="field">
+                <span>House name</span>
+                <input type="text" maxlength="80" @bind="draft.Name" @bind:event="oninput" placeholder="e.g. CONM" />
+            </label>
+
+            <label class="field">
+                <span>Tagline <small class="hint">(optional)</small></span>
+                <input type="text" maxlength="100" @bind:event="oninput" placeholder="e.g. Rise Together" />
+            </label>
+
+            <label class="field">
+                <span>Status</span>
+                <select @bind="draft.Status">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </label>
+
+            <div class="field">
+                <span>Logo <small class="hint">(optional)</small></span>
+                <div class="logo-row">
+                    <div class="logo small">
+                        <span class="letter">@Initial(draft.Name)</span>
+                        @if (!string.IsNullOrWhiteSpace(LogoSrc))
+                        {
+                            <img @key="LogoSrc" src="@LogoSrc" alt="" onerror="this.style.display='none'" />
+                        }
+                    </div>
+                    <div class="logo-controls">
+                        <InputFile @key="fileInputKey" OnChange="OnLogoPicked" accept=".png,.jpg,.jpeg,.webp" />
+                        <small>PNG, JPG or WebP · up to 1 MB</small>
+                        @if (pendingBytes is not null)
+                        {
+                            <small class="ok">@pendingName will be uploaded when you save.</small>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(LogoSrc))
+                        {
+                            <button type="button" class="link-danger" @onclick="RemoveLogo">Remove logo</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (error is not null)
+            {
+                <div class="error">@error</div>
+            }
+
+            <div class="modal-actions">
+                @if (mode == "edit")
+                {
+                    <button type="button" class="btn-danger" @onclick="DeleteHouse" disabled="@saving">Delete house</button>
+                }
+                <span class="spacer"></span>
+                <button type="button" class="btn-outline" @onclick="CloseForm" disabled="@saving">Cancel</button>
+                <button type="button" class="btn-primary" @onclick="Save" disabled="@saving">@(saving ? "Saving…" : (mode == "add" ? "Add house" : "Save changes"))</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <div class="hm-toast">@notice</div>
+}
 
 @code {
+    // One house card = the house row from the database + numbers worked out from other tables.
+    private sealed class Card
+    {
+        public House Info { get; set; } = new();
+        public int HouseId => Info.HouseId;
+        public string Name => Info.Name;
+        public string? LogoUrl => Info.LogoUrl;
+        public string Status => Info.Status;
+        public int Students { get; set; }     // students assigned to this house
+        public int Points { get; set; }       // placement points from Admin-approved results
+        public int Medals { get; set; }       // 1st + 2nd + 3rd place finishes
+    }
 
+    // ----- logo rules -----
+    private const long MaxLogoBytes = 1 * 1024 * 1024;          // 1 MB
+
+    // same folder that Program.cs serves at /uploads (kept outside the project so Visual Studio never restarts)
+    private static string UploadsDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SportsUp", "uploads", "houses");
+
+    private List<Card> houses = new();
+    private List<SportsUp.Models.SportsCoordinator> coordinators = new();
+    private string? loadError;
+    private string search = "";
+    private string statusFilter = "";
+    private int menuFor;                  // house whose "..." menu is open (0 = none)
+    private Card? detail;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var rows = await HouseService.GetAllAsync();
+            var students = await StudentService.GetAllAsync();
+            var standings = await StandingService.GetOverallAsync();
+            coordinators = (await CoordinatorService.GetAllAsync()).Where(c => c.Status == "Active").ToList();
+
+            houses = rows.Select(h =>
+            {
+                var s = standings.FirstOrDefault(x => x.HouseId == h.HouseId);
+                return new Card
+                {
+                    Info = h,
+                    Students = students.Count(st => string.Equals(st.House, h.Name, StringComparison.OrdinalIgnoreCase)),
+                    Points = s?.Points ?? 0,
+                    Medals = s is null ? 0 : s.P1 + s.P2 + s.P3
+                };
+            }).ToList();
+
+            loadError = null;
+        }
+        catch (Exception)
+        {
+            loadError = "Could not load the houses from the database. Check that SQL Server is running.";
+        }
+    }
+
+    // ----- display -----
+    private List<Card> ranked => houses
+        .OrderBy(h => h.Status == "Active" ? 0 : 1)
+        .ThenByDescending(h => h.Points)
+        .ThenBy(h => h.Name)
+        .ToList();
+
+    private List<Card> visible => ranked
+        .Where(h => statusFilter == "" || h.Status == statusFilter)
+        .Where(h => string.IsNullOrWhiteSpace(search)
+                 || h.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+                 || (CoordinatorOf(h)?.Name ?? "").Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private SportsUp.Models.SportsCoordinator? CoordinatorOf(Card h) => coordinators.FirstOrDefault(c => c.HouseId == h.HouseId);
+    private List<string> SportsOf(Card h) => CoordinatorOf(h)?.SportNames ?? new List<string>();
+    private int assignedCoordinators => coordinators.Count;
+
+    private void ToggleMenu(int id) => menuFor = menuFor == id ? 0 : id;
+    private void OpenDetails(Card c) { menuFor = 0; detail = c; }
+    private void CloseDetails() => detail = null;
+
+    private async Task ToggleStatus(Card c)
+    {
+        menuFor = 0;
+        var info = new House
+        {
+            HouseId = c.Info.HouseId,
+            Name = c.Info.Name,
+            Color = c.Info.Color,
+            LogoUrl = c.Info.LogoUrl,
+            Status = c.Status == "Active" ? "Inactive" : "Active"
+        };
+        var problem = await HouseService.UpdateAsync(info);
+        if (problem is not null) { loadError = problem; return; }
+        await Load();
+        _ = Notify($"{info.Name} is now {info.Status.ToLower()}.");
+    }
+
+    private int totalStudents => houses.Sum(h => h.Students);
+    private int maxPoints => Math.Max(1, houses.Count == 0 ? 1 : houses.Max(h => h.Points));
+    private int Percent(Card h) => (int)Math.Round(h.Points * 100.0 / maxPoints);
+
+    private static string Initial(string? name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[0].ToString().ToUpper();
+
+    // ----- modal state -----
+    private string mode = "";             // "", "add", "edit"
+    private Card? editing;
+    private House draft = new();
+    private string? error;
+    private string? notice;
+    private bool saving;
+
+    // chosen logo, already read into memory and checked
+    private byte[]? pendingBytes;
+    private string? pendingName;
+    private string? pendingExt;
+    private string? previewUrl;
+    private bool logoRemoved;
+    private int fileInputKey;            // changing it clears the file box
+
+    private string? LogoSrc => previewUrl ?? (logoRemoved ? null : draft.LogoUrl);
+
+    private void ClearPending()
+    {
+        pendingBytes = null; pendingName = null; pendingExt = null; previewUrl = null;
+        fileInputKey++;
+    }
+
+    private void OpenAdd()
+    {
+        menuFor = 0; detail = null;
+        draft = new House { Status = "Active" };
+        editing = null; logoRemoved = false; ClearPending(); error = null; saving = false; mode = "add";
+    }
+
+    private void OpenEdit(Card c)
+    {
+        menuFor = 0; detail = null;
+        editing = c;
+        draft = new House
+        {
+            HouseId = c.Info.HouseId,
+            Name = c.Info.Name,
+            Color = c.Info.Color,
+            LogoUrl = c.Info.LogoUrl,
+            Status = c.Info.Status
+        };
+        logoRemoved = false; ClearPending(); error = null; saving = false; mode = "edit";
+    }
+
+    private void CloseForm()
+    {
+        mode = ""; editing = null; logoRemoved = false; ClearPending(); error = null; saving = false;
+    }
+
+    // ----- picking a picture -----
+
+    // Looks at the first bytes of the file, so a renamed .exe or .txt is refused.
+    private static (string Ext, string Mime)? DetectImage(byte[] b)
+    {
+        if (b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47)
+            return (".png", "image/png");
+        if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+            return (".jpg", "image/jpeg");
+        if (b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                           && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P')
+            return (".webp", "image/webp");
+        return null;
+    }
+
+    private async Task OnLogoPicked(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
+    {
+        error = null;
+        pendingBytes = null; pendingName = null; pendingExt = null; previewUrl = null;
+
+        // the person pressed Cancel in the file dialog: nothing was chosen
+        if (e.FileCount == 0) return;
+
+        try
+        {
+            var file = e.GetMultipleFiles(1)[0];
+
+            if (file.Size == 0) { error = "That file is empty."; return; }
+            if (file.Size > MaxLogoBytes) { error = "The logo must be 1 MB or smaller."; return; }
+
+            using var ms = new MemoryStream();
+            await using (var input = file.OpenReadStream(MaxLogoBytes))
+            {
+                await input.CopyToAsync(ms);
+            }
+            var bytes = ms.ToArray();
+
+            var kind = DetectImage(bytes);
+            if (kind is null) { error = "Choose a PNG, JPG or WebP picture."; return; }
+
+            pendingBytes = bytes;
+            pendingName = file.Name;
+            pendingExt = kind.Value.Ext;
+            previewUrl = $"data:{kind.Value.Mime};base64,{Convert.ToBase64String(bytes)}";
+            logoRemoved = false;
+        }
+        catch (Exception)
+        {
+            pendingBytes = null; pendingName = null; pendingExt = null; previewUrl = null;
+            error = "Could not read that picture. Please try another file.";
+        }
+    }
+
+    private void RemoveLogo()
+    {
+        logoRemoved = true;
+        ClearPending();
+    }
+
+    // Deletes an old picture file, but only inside our own uploads folder.
+    private static void TryDeleteLogoFile(string? logoUrl)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(logoUrl)) return;
+            var name = Path.GetFileName(logoUrl.Split('?')[0]);
+            if (!name.StartsWith("house-", StringComparison.OrdinalIgnoreCase)) return;
+            var path = Path.Combine(UploadsDir, name);
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception)
+        {
+            // an old picture left on disk is harmless
+        }
+    }
+
+    // ----- save / delete -----
+    private async Task Save()
+    {
+        draft.Name = (draft.Name ?? "").Trim();
+        if (draft.Name == "") { error = "House name is required."; return; }
+
+        saving = true;
+        error = null;
+        try
+        {
+            var oldLogo = editing?.Info.LogoUrl;
+
+            var info = new House
+            {
+                HouseId = draft.HouseId,
+                Name = draft.Name,
+                Color = draft.Color,
+                Status = draft.Status,
+                LogoUrl = logoRemoved ? null : draft.LogoUrl
+            };
+
+            // 1) save the house first (a new house gets its real id from the database)
+            var problem = mode == "add"
+                ? await HouseService.CreateAsync(info)
+                : await HouseService.UpdateAsync(info);
+            if (problem is not null) { error = problem; return; }
+
+            // 2) then save the picture file and remember its address in the database
+            string? logoWarning = null;
+            if (pendingBytes is not null && pendingExt is not null)
+            {
+                try
+                {
+                    Directory.CreateDirectory(UploadsDir);
+                    var fileName = $"house-{info.HouseId}-{DateTime.UtcNow.Ticks}{pendingExt}";
+                    await File.WriteAllBytesAsync(Path.Combine(UploadsDir, fileName), pendingBytes);
+
+                    info.LogoUrl = $"/uploads/houses/{fileName}";
+                    var logoProblem = await HouseService.UpdateAsync(info);
+                    if (logoProblem is not null)
+                    {
+                        TryDeleteLogoFile(info.LogoUrl);
+                        info.LogoUrl = logoRemoved ? null : draft.LogoUrl;
+                        logoWarning = logoProblem;
+                    }
+                }
+                catch (Exception)
+                {
+                    logoWarning = "The house was saved, but the logo could not be uploaded. Please try again.";
+                }
+            }
+
+            // 3) clean up the old picture when it was replaced or removed
+            if (oldLogo is not null && oldLogo != info.LogoUrl) TryDeleteLogoFile(oldLogo);
+
+            var message = logoWarning ?? (mode == "add" ? $"{info.Name} added." : $"{info.Name} updated.");
+            CloseForm();
+            await Load();
+            _ = Notify(message);
+        }
+        catch (Exception)
+        {
+            error = "Could not save the house. Please try again.";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteHouse()
+    {
+        if (editing is null) return;
+
+        if (editing.Students > 0)
+        {
+            error = "This house still has students. Move them to another house first, or set the house to Inactive.";
+            return;
+        }
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {editing.Name}?")) return;
+
+        saving = true;
+        try
+        {
+            var problem = await HouseService.DeleteAsync(editing.HouseId);
+            if (problem is not null) { error = problem; return; }
+
+            TryDeleteLogoFile(editing.LogoUrl);
+            var name = editing.Name;
+            CloseForm();
+            await Load();
+            _ = Notify($"{name} deleted.");
+        }
+        catch (Exception)
+        {
+            error = "Could not delete the house. Please try again.";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3200);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
 }

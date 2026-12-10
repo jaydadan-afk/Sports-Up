@@ -1,0 +1,270 @@
+﻿@page "/admin/sports-list"
+@inject IJSRuntime JS
+
+<PageTitle>Sports List · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Sports List</h1>
+            <p class="su-sub">Organize every sport in your intramurals program.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="OpenAdd">+ Add sport</button>
+    </div>
+
+    @if (mode != "")
+    {
+        <div class="su-card su-formcard">
+            <div class="su-card-head">
+                <h2>@(mode == "add" ? "Add sport" : "Edit sport")</h2>
+                <button type="button" class="su-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="su-form">
+                <label>
+                    Sport name
+                    <input type="text" @bind="draft.Name" @bind:event="oninput" placeholder="e.g. Basketball" />
+                </label>
+                <label>
+                    Category
+                    <select @bind="draft.Category">
+                        @foreach (var c in CategoryOptions)
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Team format
+                    <input type="text" @bind="draft.Format" @bind:event="oninput" placeholder="e.g. 5 vs 5" />
+                </label>
+                <label>
+                    Status
+                    <select @bind="draft.Status">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </label>
+
+                @if (error is not null)
+                {
+                    <div class="su-error su-full">@error</div>
+                }
+            </div>
+
+            <div class="su-form-foot">
+                <button type="button" class="su-btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="su-btn" @onclick="Save">@(mode == "add" ? "Add sport" : "Save changes")</button>
+            </div>
+        </div>
+    }
+
+    <div class="su-bar">
+        <div class="su-filters">
+            <div class="su-search">
+                <span class="su-search-icon">&#8981;</span>
+                <input type="text" placeholder="Search sports…" @bind="SearchText" @bind:event="oninput" @bind:after="ResetPage" />
+            </div>
+            <select class="su-select" @bind="CategoryFilter" @bind:after="ResetPage">
+                <option value="">All categories</option>
+                @foreach (var c in CategoryOptions)
+                {
+                    <option value="@c">@c</option>
+                }
+            </select>
+            <select class="su-select" @bind="StatusFilter" @bind:after="ResetPage">
+                <option value="">All statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+        </div>
+        <button type="button" class="su-btn-outline" @onclick="ExportCsv">&#8595; Export</button>
+    </div>
+
+    <div class="su-card">
+        <div class="su-card-head">
+            <h2>Sports directory</h2>
+            <span class="su-count">@Filtered.Count total</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr><th>Code</th><th>Sport name</th><th>Category</th><th>Team format</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var s in PagedRows)
+                {
+                    <tr>
+                        <td class="su-muted">@s.Code</td>
+                        <td class="su-strong">@s.Name</td>
+                        <td>@s.Category</td>
+                        <td>@s.Format</td>
+                        <td><span class="su-badge @(s.Status == "Active" ? "su-ok" : "su-off")">@s.Status</span></td>
+                        <td class="su-actions">
+                            <a href="#" @onclick="() => OpenEdit(s)" @onclick:preventDefault>Edit</a>
+                            <span class="su-dot">·</span>
+                            <a href="#" class="su-danger" @onclick="() => Delete(s)" @onclick:preventDefault>Delete</a>
+                        </td>
+                    </tr>
+                }
+                @if (!PagedRows.Any())
+                {
+                    <tr><td colspan="6" class="su-empty">No sports match your filters.</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="su-foot-row">
+            <span class="su-muted su-small">
+                Showing @(Filtered.Count == 0 ? 0 : (CurrentPage - 1) * PageSize + 1)–@Math.Min(CurrentPage * PageSize, Filtered.Count) of @Filtered.Count records
+            </span>
+            <div class="su-pager">
+                <button type="button" class="su-page-btn" disabled="@(CurrentPage == 1)" @onclick="() => GoTo(CurrentPage - 1)">&#8249;</button>
+                @for (var p = 1; p <= TotalPages; p++)
+                {
+                    var pageNumber = p;
+                    <button type="button" class="su-page-btn @(pageNumber == CurrentPage ? "su-active" : "")" @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+                }
+                <button type="button" class="su-page-btn" disabled="@(CurrentPage >= TotalPages)" @onclick="() => GoTo(CurrentPage + 1)">&#8250;</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
+
+@code {
+    private class SportRow
+    {
+        public string Code { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Format { get; set; } = "";
+        public string Status { get; set; } = "Active";
+        public bool IsEsports { get; set; }
+    }
+
+    private static readonly string[] CategoryOptions =
+      { "Ball Games", "Visual Arts & Media", "Performing Arts", "Esports", "Mind Games" };
+
+    // TODO: replace with a plain SQL query (SqlConnection / SqlCommand) against SportsUpDb.
+    private readonly List<SportRow> AllSports = new()
+    {
+        new() { Code = "SP-001", Name = "Volleyball",              Category = "Ball Games",          Format = "6 vs 6" },
+        new() { Code = "SP-002", Name = "Pickleball",              Category = "Ball Games",          Format = "2 vs 2" },
+        new() { Code = "SP-003", Name = "Basketball",              Category = "Ball Games",          Format = "5 vs 5" },
+        new() { Code = "SP-004", Name = "Poster Making",           Category = "Visual Arts & Media", Format = "Solo" },
+        new() { Code = "SP-005", Name = "Photography Contest",     Category = "Visual Arts & Media", Format = "Solo" },
+        new() { Code = "SP-006", Name = "Film Making",             Category = "Visual Arts & Media", Format = "Team" },
+        new() { Code = "SP-007", Name = "Battle of the Bands",     Category = "Performing Arts",     Format = "Band" },
+        new() { Code = "SP-008", Name = "Hip Hop",                 Category = "Performing Arts",     Format = "Group" },
+        new() { Code = "SP-009", Name = "Mass Dance",              Category = "Performing Arts",     Format = "Group" },
+        new() { Code = "SP-010", Name = "Cheer Dance",             Category = "Performing Arts",     Format = "Group" },
+        new() { Code = "SP-011", Name = "Song Impersonation",      Category = "Performing Arts",     Format = "Solo" },
+        new() { Code = "SP-012", Name = "Chess",                   Category = "Mind Games",          Format = "1 vs 1" },
+        new() { Code = "SP-013", Name = "Mobile Legends: Bang Bang", Category = "Esports",           Format = "5 + 1 sub", IsEsports = true },
+        new() { Code = "SP-014", Name = "Call of Duty Mobile",     Category = "Esports",             Format = "5 + 1 sub", IsEsports = true },
+    };
+
+    // ----- list state -----
+    private string SearchText { get; set; } = "";
+    private string CategoryFilter { get; set; } = "";
+    private string StatusFilter { get; set; } = "";
+    private int CurrentPage = 1;
+    private const int PageSize = 8;
+
+    // ----- form state -----
+    private string mode = "";            // "", "add", "edit"
+    private SportRow? editing;
+    private SportRow draft = new();
+    private string? error;
+    private string? notice;
+
+    private List<SportRow> Filtered => AllSports
+        .Where(s => string.IsNullOrWhiteSpace(SearchText) || s.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase))
+        .Where(s => string.IsNullOrEmpty(CategoryFilter) || s.Category == CategoryFilter)
+        .Where(s => string.IsNullOrEmpty(StatusFilter) || s.Status == StatusFilter)
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+    private IEnumerable<SportRow> PagedRows => Filtered.Skip((CurrentPage - 1) * PageSize).Take(PageSize);
+
+    private void ResetPage() => CurrentPage = 1;
+    private void GoTo(int page) => CurrentPage = Math.Clamp(page, 1, TotalPages);
+
+    private string NextCode()
+    {
+        var max = AllSports.Select(s => int.TryParse(s.Code.Replace("SP-", ""), out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        return $"SP-{max + 1:000}";
+    }
+
+    private void OpenAdd()
+    {
+        draft = new SportRow { Code = NextCode(), Category = CategoryOptions[0] };
+        editing = null; error = null; mode = "add";
+    }
+
+    private void OpenEdit(SportRow s)
+    {
+        editing = s;
+        draft = new SportRow { Code = s.Code, Name = s.Name, Category = s.Category, Format = s.Format, Status = s.Status, IsEsports = s.IsEsports };
+        error = null; mode = "edit";
+    }
+
+    private void CloseForm() { mode = ""; editing = null; error = null; }
+
+    private void Save()
+    {
+        draft.Name = draft.Name.Trim();
+        draft.Format = draft.Format.Trim();
+
+        if (draft.Name == "") { error = "Sport name is required."; return; }
+        if (draft.Format == "") { error = "Team format is required."; return; }
+        if (AllSports.Any(s => s != editing && s.Name.Equals(draft.Name, StringComparison.OrdinalIgnoreCase)))
+        { error = "A sport with this name already exists."; return; }
+
+        draft.IsEsports = draft.Category == "Esports";
+
+        if (mode == "add")
+        {
+            AllSports.Add(draft);
+            SearchText = ""; CategoryFilter = ""; StatusFilter = "";
+            CurrentPage = TotalPages;
+            _ = Notify($"{draft.Name} added.");
+        }
+        else if (editing is not null)
+        {
+            editing.Name = draft.Name;
+            editing.Category = draft.Category;
+            editing.Format = draft.Format;
+            editing.Status = draft.Status;
+            editing.IsEsports = draft.IsEsports;
+            _ = Notify($"{editing.Name} updated.");
+        }
+        CloseForm();
+    }
+
+    private async Task Delete(SportRow s)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {s.Name}? This cannot be undone.")) return;
+
+        AllSports.Remove(s);
+        if (editing == s) CloseForm();
+        CurrentPage = Math.Min(CurrentPage, TotalPages);
+        _ = Notify($"{s.Name} deleted.");
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3000);
+        notice = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void ExportCsv() { /* export Filtered to CSV */ }
+}

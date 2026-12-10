@@ -1,0 +1,143 @@
+/* Coordinator Dashboard page only.
+   Cards, tables, stat cards, badges and buttons come from wwwroot/app.css. */
+
+.cd-meta {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--su-primary);
+}
+
+.cd-head-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+    .cd-head-right .su-btn {
+        text-decoration: none;
+    }
+
+.cd-preview {
+    font-size: 12px;
+    color: var(--su-muted);
+}
+
+.cd-stat-note {
+    display: block;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--su-muted);
+}
+
+/* two cards side by side: wide table + narrower side card */
+.cd-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .cd-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cd-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--su-primary);
+    text-decoration: none;
+}
+
+    .cd-link:hover {
+        text-decoration: underline;
+    }
+
+.cd-list {
+    padding: 0 20px 18px;
+}
+
+/* announcements */
+.cd-ann {
+    padding: 12px 0;
+    border-bottom: 1px solid #eeeef5;
+}
+
+    .cd-ann:last-child {
+        border-bottom: 0;
+    }
+
+.cd-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--su-primary);
+}
+
+.cd-ann-title {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--su-text);
+}
+
+.cd-ann-body {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--su-muted);
+}
+
+.cd-ann-foot {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--su-primary);
+}
+
+/* assigned sports + results rows */
+.cd-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eeeef5;
+}
+
+.cd-badge-soft {
+    background: var(--su-primary-soft);
+    color: var(--su-primary);
+}
+
+.cd-score {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .cd-score strong {
+        font-size: 15px;
+        color: var(--su-text);
+    }
+
+.cd-foot-note {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--su-muted);
+}
+
+/* lavender strip under the page title */
+.cd-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    background: var(--su-primary-soft);
+    border: 1px solid #ddd8fa;
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--su-primary);
+}

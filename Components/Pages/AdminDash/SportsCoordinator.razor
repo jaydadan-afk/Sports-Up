@@ -1,0 +1,379 @@
+﻿@page "/admin/sports-coordinator"
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject ISportsCoordinatorService CoordinatorService
+@inject IHouseService HouseService
+@inject ISportService SportService
+
+<PageTitle>Sports Coordinator · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Sports Coordinator</h1>
+            <p class="su-sub">Create each coordinator's sign-in account, then choose their house and the sports they handle.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="OpenAdd">+ Add coordinator</button>
+    </div>
+
+    @if (mode != "")
+    {
+        <div class="su-card su-formcard">
+            <div class="su-card-head">
+                <h2>@(mode == "add" ? "Add coordinator" : "Edit coordinator")</h2>
+                <button type="button" class="su-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="su-form">
+                <label>
+                    Full name
+                    <input type="text" @bind="draft.Name" @bind:event="oninput" placeholder="e.g. Maria Lopez" />
+                </label>
+                <label>
+                    Username
+                    <input type="text" @bind="draft.Username" @bind:event="oninput" placeholder="e.g. maria.lopez" autocomplete="off" />
+                </label>
+                <label>
+                    Password
+                    <input type="password" @bind="password" @bind:event="oninput"
+                           placeholder="@(mode == "add" ? "At least 6 characters" : "Leave blank to keep the current password")"
+                           autocomplete="new-password" />
+                </label>
+                <label>
+                    House
+                    <select @bind="draft.House">
+                        @foreach (var h in HouseOptions)
+                        {
+                            <option value="@h">@h</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Status
+                    <select @bind="draft.Status">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </label>
+
+                <div class="su-full">
+                    <span class="su-form-label" style="display:block;margin-bottom:10px;font-size:13px;font-weight:500;">
+                        Sports handled
+                        <span style="font-weight:400;color:#6b6c88;">(@draft.Sports.Count selected)</span>
+                    </span>
+                    <div class="su-checks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;">
+                        @foreach (var s in SportOptions)
+                        {
+                            var sport = s;
+                            <label class="su-check" style="display:flex;flex-direction:row;align-items:center;gap:10px;font-size:13px;font-weight:400;cursor:pointer;">
+                                <input type="checkbox" style="width:16px;height:16px;margin:0;flex-shrink:0;accent-color:#7c5cf0;"
+                                       checked="@draft.Sports.Contains(sport)" @onchange="e => ToggleSport(sport, e)" />
+                                <span>@sport</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+
+                @if (error is not null)
+                {
+                    <div class="su-error su-full">@error</div>
+                }
+            </div>
+
+            <div class="su-form-foot">
+                <button type="button" class="su-btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="su-btn" @onclick="Save">@(mode == "add" ? "Add coordinator" : "Save changes")</button>
+            </div>
+        </div>
+    }
+
+    <div class="su-bar">
+        <div class="su-filters">
+            <div class="su-search">
+                <span class="su-search-icon">&#8981;</span>
+                <input type="text" placeholder="Search name or username…"
+                       @bind="SearchText" @bind:event="oninput" @bind:after="ResetPage" />
+            </div>
+            <select class="su-select" @bind="HouseFilter" @bind:after="ResetPage">
+                <option value="">All houses</option>
+                @foreach (var h in HouseOptions)
+                {
+                    <option value="@h">@h</option>
+                }
+            </select>
+            <select class="su-select" @bind="StatusFilter" @bind:after="ResetPage">
+                <option value="">All statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="su-card">
+        <div class="su-card-head">
+            <h2>Coordinator directory</h2>
+            <span class="su-count">@Filtered.Count total</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr><th>ID</th><th>Coordinator</th><th>House</th><th>Sports handled</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var c in PagedRows)
+                {
+                    <tr>
+                        <td class="su-muted">@c.Id</td>
+                        <td>
+                            <div class="su-strong">@c.Name</div>
+                            <div class="su-muted su-small">@@@c.Username</div>
+                        </td>
+                        <td>@c.House</td>
+                        <td>
+                            @if (c.Sports.Count == 0)
+                            {
+                                <span class="su-muted">None assigned</span>
+                            }
+                            else
+                            {
+                                <div class="su-chips" style="display:flex;flex-wrap:wrap;gap:6px;">
+                                    @foreach (var s in c.Sports.Take(3))
+                                    {
+                                        <span class="su-chip" style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ece9fd;color:#7c5cf0;font-size:12px;font-weight:500;white-space:nowrap;">@s</span>
+                                    }
+                                    @if (c.Sports.Count > 3)
+                                    {
+                                        <span class="su-chip su-chip-more" style="display:inline-block;padding:3px 10px;border-radius:999px;background:#eceef5;color:#77758a;font-size:12px;font-weight:500;white-space:nowrap;cursor:default;" title="@string.Join(", ", c.Sports.Skip(3))">+@(c.Sports.Count - 3) more</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td><span class="su-badge @(c.Status == "Active" ? "su-ok" : "su-off")">@c.Status</span></td>
+                        <td class="su-actions">
+                            <a href="#" @onclick="() => OpenEdit(c)" @onclick:preventDefault>Edit</a>
+                            <span class="su-dot">·</span>
+                            @if (c.Status == "Active")
+                            {
+                                <a href="#" class="su-danger" @onclick="() => Deactivate(c)" @onclick:preventDefault>Deactivate</a>
+                            }
+                            else
+                            {
+                                <a href="#" @onclick="() => Activate(c)" @onclick:preventDefault>Activate</a>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!PagedRows.Any())
+                {
+                    <tr><td colspan="6" class="su-empty">No coordinators match your filters.</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="su-foot-row">
+            <span class="su-muted su-small">
+                Showing @(Filtered.Count == 0 ? 0 : (CurrentPage - 1) * PageSize + 1)–@Math.Min(CurrentPage * PageSize, Filtered.Count) of @Filtered.Count records
+            </span>
+            <div class="su-pager">
+                <button type="button" class="su-page-btn" disabled="@(CurrentPage == 1)" @onclick="() => GoTo(CurrentPage - 1)">&#8249;</button>
+                @for (var p = 1; p <= TotalPages; p++)
+                {
+                    var pageNumber = p;
+                    <button type="button" class="su-page-btn @(pageNumber == CurrentPage ? "su-active" : "")" @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+
+                }
+                <button type="button" class="su-page-btn" disabled="@(CurrentPage >= TotalPages)" @onclick="() => GoTo(CurrentPage + 1)">&#8250;</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="su-note">
+        <h3>One active coordinator per house</h3>
+        <p>Each house has one active coordinator. They sign in with their username and password, and only see the teams, registrations and matches for the sports they handle.</p>
+    </div>
+</div>
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
+
+@code {
+    // what the page shows and edits; converted to / from the SportsCoordinator model when it talks to the database
+    private class Coordinator
+    {
+        public int CoordinatorId { get; set; }
+        public string Id => $"CO-{CoordinatorId:000}";
+        public string Name { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string House { get; set; } = "";
+        public string Status { get; set; } = "Active";
+        public List<string> Sports { get; set; } = new();
+    }
+
+    private List<House> houses = new();
+    private List<Sport> sportList = new();
+
+    private string[] HouseOptions => houses.Where(h => h.Status == "Active").Select(h => h.Name).ToArray();
+    private string[] SportOptions => sportList.Where(s => s.Status == "Active").Select(s => s.Name).ToArray();
+
+    private List<Coordinator> All = new();
+
+    // ----- list state -----
+    private string SearchText { get; set; } = "";
+    private string HouseFilter { get; set; } = "";
+    private string StatusFilter { get; set; } = "";
+    private int CurrentPage = 1;
+    private const int PageSize = 8;
+
+    // ----- form state -----
+    private string mode = "";            // "", "add", "edit"
+    private Coordinator? editing;
+    private Coordinator draft = new();
+    private string password = "";
+    private string? error;
+    private string? notice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        houses = await HouseService.GetAllAsync();
+        sportList = await SportService.GetSportsAsync();
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        var rows = await CoordinatorService.GetAllAsync();
+        All = rows.Select(c => new Coordinator
+        {
+            CoordinatorId = c.CoordinatorId,
+            Name = c.Name,
+            Username = c.Username,
+            House = c.HouseName,
+            Status = c.Status,
+            Sports = new List<string>(c.SportNames)
+        }).ToList();
+    }
+
+    private List<Coordinator> Filtered => All
+        .Where(c => string.IsNullOrWhiteSpace(SearchText)
+                    || c.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || c.Username.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(c => string.IsNullOrEmpty(HouseFilter) || c.House == HouseFilter)
+        .Where(c => string.IsNullOrEmpty(StatusFilter) || c.Status == StatusFilter)
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+    private IEnumerable<Coordinator> PagedRows => Filtered.Skip((CurrentPage - 1) * PageSize).Take(PageSize);
+
+    private void ResetPage() => CurrentPage = 1;
+    private void GoTo(int page) => CurrentPage = Math.Clamp(page, 1, TotalPages);
+
+    private void OpenAdd()
+    {
+        draft = new Coordinator { House = HouseOptions.FirstOrDefault() ?? "" };
+        password = "";
+        editing = null; error = null; mode = "add";
+    }
+
+    private void OpenEdit(Coordinator c)
+    {
+        editing = c;
+        draft = new Coordinator
+        {
+            CoordinatorId = c.CoordinatorId,
+            Name = c.Name,
+            Username = c.Username,
+            House = c.House,
+            Status = c.Status,
+            Sports = new List<string>(c.Sports)
+        };
+        password = "";
+        error = null; mode = "edit";
+    }
+
+    private void CloseForm() { mode = ""; editing = null; password = ""; error = null; }
+
+    private void ToggleSport(string sport, ChangeEventArgs e)
+    {
+        var on = e.Value is bool b && b;
+        if (on && !draft.Sports.Contains(sport)) draft.Sports.Add(sport);
+        if (!on) draft.Sports.Remove(sport);
+    }
+
+    private async Task Save()
+    {
+        draft.Name = draft.Name.Trim();
+        draft.Username = draft.Username.Trim();
+
+        // quick checks the person can fix right away; the service checks everything again
+        if (draft.Name == "") { error = "Full name is required."; return; }
+        if (draft.Username.Length < 4 || draft.Username.Contains(' '))
+        { error = "Username must be at least 4 characters with no spaces."; return; }
+        if (mode == "add" && password.Length < 6)
+        { error = "Password must be at least 6 characters."; return; }
+        if (mode == "edit" && password != "" && password.Length < 6)
+        { error = "Password must be at least 6 characters."; return; }
+        if (draft.Sports.Count == 0) { error = "Choose at least one sport."; return; }
+
+        var house = houses.FirstOrDefault(h => h.Name == draft.House);
+        if (house is null) { error = "Choose a house."; return; }
+
+        var model = new SportsUp.Models.SportsCoordinator
+        {
+            CoordinatorId = draft.CoordinatorId,
+            Name = draft.Name,
+            Username = draft.Username,
+            HouseId = house.HouseId,
+            Status = draft.Status,
+            SportIds = sportList.Where(s => draft.Sports.Contains(s.Name)).Select(s => s.SportId).ToList()
+        };
+
+        string? problem;
+        if (mode == "add")
+            problem = await CoordinatorService.CreateAsync(model, password);
+        else
+            problem = await CoordinatorService.UpdateAsync(model, password);
+
+        if (problem is not null) { error = problem; return; }
+
+        var added = mode == "add";
+        var message = added
+            ? $"{draft.Name} added as coordinator of {draft.House}."
+            : $"{draft.Name} updated.";
+
+        await Reload();
+        if (added)
+        {
+            SearchText = ""; HouseFilter = ""; StatusFilter = "";
+            CurrentPage = TotalPages;
+        }
+        CloseForm();
+        _ = Notify(message);
+    }
+
+    private Task Activate(Coordinator c) => SetStatus(c, "Active");
+    private Task Deactivate(Coordinator c) => SetStatus(c, "Inactive");
+
+    private async Task SetStatus(Coordinator c, string status)
+    {
+        var problem = await CoordinatorService.SetStatusAsync(c.CoordinatorId, status);
+        if (problem is not null)
+        {
+            _ = Notify(problem);
+            return;
+        }
+        await Reload();
+        _ = Notify($"{c.Name} is now {status.ToLower()}.");
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3000);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
+}

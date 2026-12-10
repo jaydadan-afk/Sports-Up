@@ -1,368 +1,326 @@
-
-/* =====================================================
-   1. MAIN DASHBOARD CONTAINER
-   Controls the overall dashboard layout and background.
-   ===================================================== */
-
-* {
-    box-sizing: border-box;
+.head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 22px;
 }
 
-.dashboard-container {
-    padding: 25px;
-    background: #f4f5f9;
-    width: 100%;
-    min-height: 0; /* Remove unnecessary full-screen height */
-    height: auto;
-    font-family: Arial, sans-serif;
+h1 {
+    font-size: 1.875rem;
+    margin: 0;
+    font-weight: 700;
 }
 
+.sub {
+    margin: 6px 0 0;
+    font-size: 1rem;
+    color: var(--su-muted);
+}
 
-/* =====================================================
-   2. WELCOME BANNER
-   Controls the welcome message at the top.
-   ===================================================== */
+.btn-outline {
+    background: #fff;
+    border: 1px solid var(--su-border);
+    border-radius: 10px;
+    padding: 11px 18px;
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 500;
+    color: var(--su-text);
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
 
-.welcome-banner {
-    background: linear-gradient(110deg, #e83258, #3439ed, #72b9e8);
-    padding: 25px 30px;
+    .btn-outline:hover {
+        background: var(--su-bg);
+    }
+
+.su-card {
+    background: #fff;
+    border: 1px solid var(--su-border);
     border-radius: 14px;
-    color: white;
-    margin-bottom: 18px;
+    padding: 22px 24px;
+    min-width: 0;
+    box-shadow: 0 1px 3px rgba(21, 23, 58, .08), 0 6px 18px rgba(21, 23, 58, .06);
 }
 
-    .welcome-banner h1 {
-        font-size: 26px;
-        font-weight: 700;
+/* ---- welcome banner ---- */
+.welcome {
+    background: var(--su-primary-soft);
+    border: 1px solid #ddd8fa;
+    border-radius: 14px;
+    padding: 24px 26px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+    .welcome h2 {
         margin: 0 0 8px;
+        font-size: 1.375rem;
     }
 
-    .welcome-banner p {
-        font-size: 13px;
+    .welcome p {
         margin: 0;
+        font-size: 1rem;
+        color: var(--su-muted);
     }
 
-
-/* =====================================================
-   3. STATISTICS GRID
-   Controls the four dashboard statistic cards.
-   ===================================================== */
-
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 15px;
-    margin-bottom: 18px;
+.welcome-right {
+    text-align: right;
+    font-size: .875rem;
+    color: var(--su-muted);
 }
 
-.stat-card {
-    background: white;
-    padding: 18px;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
+    .welcome-right small {
+        display: block;
+        margin-top: 12px;
+        font-size: .875rem;
+    }
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--su-text);
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--su-primary);
+    display: inline-block;
+}
+
+/* ---- stat cards ---- */
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.stat-top {
+    font-size: .9375rem;
+    color: var(--su-muted);
+}
+
+.stat-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+    .stat-bottom strong {
+        font-size: 2.25rem;
+        line-height: 1.1;
+    }
+
+    .stat-bottom em {
+        font-style: normal;
+        font-size: .875rem;
+        color: var(--su-green);
+        font-weight: 500;
+    }
+
+/* ---- standings + matches ---- */
+.two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.card-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
 }
 
-    .stat-card p {
-        color: #64748b;
-        font-size: 12px;
-        margin: 0 0 8px;
+    .card-head h3 {
+        margin: 0;
+        font-size: 1.1875rem;
     }
 
-    .stat-card h2 {
-        color: #1e293b;
-        font-size: 25px;
-        margin: 0 0 6px;
+    .card-head a {
+        font-size: .9375rem;
+        color: var(--su-primary);
+        text-decoration: none;
+        white-space: nowrap;
     }
 
-    .stat-card span {
-        color: #64748b;
-        font-size: 11px;
-    }
+.muted {
+    font-size: .9375rem;
+    color: var(--su-muted);
+    margin: 8px 0 16px;
+}
 
+.none {
+    padding: 24px 0 8px;
+    color: var(--su-muted);
+    font-size: .9375rem;
+}
 
-/* =====================================================
-   4. STATISTIC ICONS
-   Controls the circular backgrounds behind the icons.
-   ===================================================== */
-
-.stat-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
+.house {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 14px;
+    padding: 12px 0;
+    font-size: 1rem;
+}
+
+.rank {
+    color: var(--su-muted);
+    width: 22px;
+}
+
+.bar {
+    width: 5px;
+    height: 26px;
+    border-radius: 3px;
     flex-shrink: 0;
+    background: var(--su-primary);
 }
 
-.blue {
-    background: #dbeafe;
-}
-
-.green {
-    background: #dcfce7;
-}
-
-.purple {
-    background: #f3e8ff;
-}
-
-.orange {
-    background: #ffedd5;
-}
-
-
-/* =====================================================
-   5. MAIN DASHBOARD CONTENT
-   Controls the Recent Activities and Leaderboards.
-   ===================================================== */
-
-.dashboard-content {
-    display: grid;
-    grid-template-columns: 1.7fr 1fr;
-    gap: 16px;
-    /* Remove unnecessary space below the dashboard sections */
-    margin-bottom: 0;
-    align-items: stretch;
-}
-
-.content-card {
-    background: white;
-    padding: 18px;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
+.hname {
+    font-weight: 600;
+    flex: 1;
     min-width: 0;
 }
 
-    .content-card h3 {
-        color: #1e293b;
-        font-size: 16px;
-        margin: 0;
-    }
+.pts {
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--su-primary);
+}
 
-.card-header {
+.match {
+    margin-top: 20px;
+}
+
+.tag {
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--su-primary);
+}
+
+.teams {
+    font-weight: 600;
+    font-size: 1.0625rem;
+    margin: 5px 0 3px;
+}
+
+.when {
+    font-size: .9375rem;
+    color: var(--su-muted);
+}
+
+/* ---- needs your attention ---- */
+.attention {
+    margin-bottom: 22px;
+}
+
+.caught-up {
+    margin: 10px 0 0;
+}
+
+.todo {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    gap: 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--su-border);
+    margin-top: 14px;
 }
 
-    .card-header a {
-        color: #3345d8;
-        font-size: 11px;
-        text-decoration: none;
+    .todo:first-of-type {
+        margin-top: 12px;
     }
 
-
-/* =====================================================
-   6. SPORTS ACTIVITIES
-   Controls each sports activity item.
-   ===================================================== */
-
-.activity-item {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    border: 1px solid #e5e7eb;
-    border-radius: 9px;
-    padding: 13px;
-    margin-bottom: 10px;
-}
-
-    .activity-item:last-child {
-        margin-bottom: 0;
+    .todo strong {
+        display: block;
+        font-size: 1rem;
     }
 
-.activity-icon {
-    background: #fee2e2;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9px;
-    flex-shrink: 0;
-}
+    .todo span {
+        display: block;
+        margin-top: 3px;
+        font-size: .9375rem;
+        color: var(--su-muted);
+    }
 
-.activity-item h4 {
-    color: #1e293b;
-    font-size: 12px;
-    margin: 0 0 5px;
-}
-
-.activity-item p {
-    color: #64748b;
-    font-size: 11px;
-    margin: 0 0 5px;
-}
-
-.activity-item span {
-    color: #16a34a;
-    font-size: 10px;
-}
-
-
-/* =====================================================
-   7. HOUSE LEADERBOARDS / STANDINGS TABLE
-   Controls the house ranking table.
-   ===================================================== */
-
-.standings-card {
-    margin-bottom: 0;
-}
-
-.table-wrapper {
-    width: 100%;
-    overflow-x: auto;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-th,
-td {
-    padding: 12px;
-    border-bottom: 1px solid #e5e7eb;
-    font-size: 11px;
-}
-
-th {
-    color: #64748b;
-    background: #f8fafc;
-    font-weight: 600;
-}
-
-td {
-    color: #334155;
-}
-
-
-/* =====================================================
-   8. HOUSE STANDING BADGES
-   Controls the colors of the ranking labels.
-   ===================================================== */
-
-.status {
-    padding: 4px 9px;
-    border-radius: 20px;
-    font-size: 10px;
-}
-
-.first {
-    background: #dcfce7;
-    color: #15803d;
-}
-
-.second {
-    background: #dbeafe;
-    color: #1d4ed8;
-}
-
-.third {
-    background: #fef3c7;
-    color: #b45309;
-}
-
-.fourth {
-    background: #f1f5f9;
-    color: #64748b;
-}
-
-
-/* =====================================================
-   9. RESPONSIVE DESIGN - TABLETS
-   Applies when screen width is 1000px or smaller.
-   ===================================================== */
-
-@media (max-width: 1000px) {
-
-    .stats-grid {
+/* ---------- laptop / tablet ---------- */
+@media (max-width: 1199.98px) {
+    .stats {
         grid-template-columns: repeat(2, 1fr);
     }
+}
 
-    .dashboard-content {
+@media (max-width: 991.98px) {
+    .two {
         grid-template-columns: 1fr;
     }
 }
 
-
-/* =====================================================
-   10. RESPONSIVE DESIGN - MOBILE PHONES
-   Applies when screen width is 600px or smaller.
-   ===================================================== */
-
-@media (max-width: 600px) {
-
-    .dashboard-container {
-        padding: 15px;
+/* ---------- phone ---------- */
+@media (max-width: 575.98px) {
+    h1 {
+        font-size: 1.625rem;
     }
 
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .welcome-banner {
+    .welcome {
+        flex-direction: column;
         padding: 20px;
     }
 
-        .welcome-banner h1 {
-            font-size: 22px;
+    .welcome-right {
+        text-align: left;
+    }
+
+    .welcome h2 {
+        font-size: 1.25rem;
+    }
+
+    .stats {
+        gap: 12px;
+    }
+
+    .stat-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+        .stat-bottom strong {
+            font-size: 1.875rem;
         }
 
-    .content-card {
-        padding: 15px;
-    }
-}
-
-/* =====================================================
-   FIX: FILL THE REMAINING BOTTOM SPACE
-   ===================================================== */
-
-/* Make the dashboard fill the browser screen */
-.dashboard-container {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-/* Make the two dashboard sections use remaining height */
-.dashboard-content {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 1.7fr 1fr;
-    gap: 16px;
-    align-items: stretch;
-    margin-bottom: 0;
-    min-height: 0;
-}
-
-    /* Stretch both cards to the same height */
-    .dashboard-content > .content-card {
-        height: 100%;
-        min-height: 280px;
+    .su-card {
+        padding: 18px;
     }
 
-/* Keep the content properly positioned */
-.content-card {
-    display: flex;
-    flex-direction: column;
-}
-
-/* Keep the leaderboard table inside its card */
-.table-wrapper {
-    width: 100%;
-    overflow-x: auto;
-}
-
-/* Prevent unnecessary page scrolling on desktop */
-@media (min-width: 1001px) {
-    html, body {
-        overflow-y: hidden;
+    .todo {
+        flex-direction: column;
+        align-items: stretch;
     }
 }

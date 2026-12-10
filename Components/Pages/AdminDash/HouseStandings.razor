@@ -1,5 +1,253 @@
-﻿<h3>HouseStandings</h3>
+﻿@page "/admin/house-standings"
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IHouseStandingService StandingsService
+
+<PageTitle>Rankings &amp; Standings · Sports Up</PageTitle>
+
+<div class="su-page hs-page">
+
+    <div class="page-head">
+        <div>
+            <h1>Rankings &amp; Standings</h1>
+            <p class="page-sub">Overall house performance and sport-specific placements.</p>
+        </div>
+        <span class="season">@season</span>
+    </div>
+
+    @* ---------- Overall rankings ---------- *@
+    <section class="su-card table-card">
+        <div class="card-head">
+            <h3>Overall Rankings</h3>
+            <span class="updated">
+                @(lastUpdated is null
+                    ? "No results yet"
+                    : "Last updated " + lastUpdated.Value.ToString("MMM d, yyyy · h:mm tt", System.Globalization.CultureInfo.InvariantCulture))
+            </span>
+        </div>
+        <p class="hint">House rankings based on placements across all sports</p>
+
+        <div class="info-row">
+            <p>Placement totals show how often each house finished in each position across all completed events.</p>
+            <button type="button" class="su-btn-outline" @onclick="() => showGuide = true">View Scoring Guide</button>
+        </div>
+
+        <div class="scroll">
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>House</th>
+                        <th class="num">1st Place</th>
+                        <th class="num">2nd Place</th>
+                        <th class="num">3rd Place</th>
+                        <th class="num">4th Place</th>
+                        <th class="num">5th Place</th>
+                        <th class="num">Events</th>
+                        <th class="num">Total Points</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Ranked.Count; i++)
+                    {
+                        var h = Ranked[i];
+                        <tr>
+                            <td><span class="rank @(i == 0 ? "first" : "")">@((i + 1).ToString("00"))</span></td>
+                            <td>
+                                <div class="house">
+                                    <span class="hbadge">@Initials(h.Name)</span>
+                                    <span class="strong">@h.Name</span>
+                                </div>
+                            </td>
+                            <td class="num @Dim(h.P1)">@h.P1</td>
+                            <td class="num @Dim(h.P2)">@h.P2</td>
+                            <td class="num @Dim(h.P3)">@h.P3</td>
+                            <td class="num @Dim(h.P4)">@h.P4</td>
+                            <td class="num @Dim(h.P5)">@h.P5</td>
+                            <td class="num">@h.Events</td>
+                            <td class="num strong">@h.Points.ToString("N0")</td>
+                        </tr>
+                    }
+                    @if (Ranked.Count == 0)
+                    {
+                        <tr><td colspan="9" class="empty">No houses yet. Add houses on the Houses page.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @* ---------- Sport standings ---------- *@
+    <div class="section-head">
+        <h2>Sport Standings</h2>
+        <p class="page-sub">Current house placements and points for each sport.</p>
+    </div>
+
+    <section class="su-card table-card">
+        <div class="sport-bar">
+            <label for="sport-pick">Sport</label>
+            <select id="sport-pick" @bind="sport" disabled="@(sports.Count == 0)">
+                @if (sports.Count == 0)
+                {
+                    <option value="">No sports yet</option>
+                }
+                @foreach (var s in sports)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+        </div>
+
+        <div class="scroll">
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>Place</th>
+                        <th>House</th>
+                        <th class="num">Points</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in CurrentPlacements)
+                    {
+                        <tr>
+                            <td class="muted">@PlaceLabel(p.Place) Place</td>
+                            <td>
+                                <div class="house">
+                                    <span class="hbadge">@Initials(p.House)</span>
+                                    <span class="strong">@p.House</span>
+                                </div>
+                            </td>
+                            <td class="num strong">@PointsFor(p.Place) pts</td>
+                        </tr>
+                    }
+                    @if (!CurrentPlacements.Any())
+                    {
+                        <tr>
+                            <td colspan="3" class="empty">
+                                @(sports.Count == 0 ? "No sports yet." : $"No results recorded for {sport} yet.")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="tie">
+        <span><strong>Tie rule:</strong> If houses have equal points, the house with more 1st-place finishes ranks higher, followed by 2nd-place finishes.</span>
+    </div>
+
+    @* ================= Scoring guide pop-up ================= *@
+    @if (showGuide)
+    {
+        <div class="hs-backdrop" @onclick="() => showGuide = false">
+            <div class="hs-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+                <div class="hs-head">
+                    <h2>Scoring Guide</h2>
+                    <button type="button" class="hs-x" aria-label="Close" @onclick="() => showGuide = false">&times;</button>
+                </div>
+                <div class="hs-body">
+                    <p>Each house earns points for its placement in every sport.</p>
+                    <table class="data guide">
+                        <thead>
+                            <tr><th>Placement</th><th class="num">Points</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 1; i <= placePoints.Length; i++)
+                            {
+                                <tr>
+                                    <td>@PlaceLabel(i) place</td>
+                                    <td class="num strong">@PointsFor(i)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="guide-note">Total points are the sum of a house's points across all completed events.</p>
+                </div>
+                <div class="hs-foot">
+                    <button type="button" class="su-btn-outline" @onclick="() => showGuide = false">Close</button>
+                </div>
+            </div>
+        </div>
+    }
+
+</div>
 
 @code {
+    private sealed class HouseRow
+    {
+        public string Name { get; set; } = "";
+        public int P1 { get; set; }      // number of 1st-place finishes
+        public int P2 { get; set; }
+        public int P3 { get; set; }
+        public int P4 { get; set; }
+        public int P5 { get; set; }
+        public int Events { get; set; }  // events this house took part in
+        public int Points { get; set; }  // total points
+    }
 
+    private sealed record Placement(string House, int Place);
+
+    // ----- scoring (TODO: load these from Settings) -----
+    private static readonly string[] placeLabels = { "1st", "2nd", "3rd", "4th", "5th" };
+    private int[] placePoints = { 25, 20, 15, 10, 5 };           // replaced by the values in Settings when the page loads
+
+    // ----- data (filled from your database later) -----
+    private string season = "2026–2027";
+    private DateTime? lastUpdated;                       // TODO: time of the latest recorded result
+    private List<HouseRow> houses = new();
+    private List<string> sports = new();                 // sport names from your Sports List
+    private Dictionary<string, List<Placement>> sportResults = new();   // sport name -> who finished where
+    private string sport = "";
+    private bool showGuide;
+
+    protected override async Task OnInitializedAsync()
+    {
+        placePoints = await StandingsService.GetPlacePointsAsync();
+        lastUpdated = await StandingsService.GetLastUpdatedAsync();
+
+        houses = (await StandingsService.GetOverallAsync())
+            .Select(h => new HouseRow
+            {
+                Name = h.HouseName, P1 = h.P1, P2 = h.P2, P3 = h.P3, P4 = h.P4, P5 = h.P5,
+                Events = h.Events, Points = h.Points
+            })
+            .ToList();
+
+        var tables = await StandingsService.GetSportStandingsAsync();
+        sports = tables.Select(s => s.SportName).Distinct().OrderBy(s => s).ToList();
+        sportResults = tables
+            .GroupBy(s => s.SportName)
+            .ToDictionary(g => g.Key, g => g.Select(s => new Placement(s.HouseName, s.Place)).ToList());
+
+        sport = sports.FirstOrDefault() ?? "";
+    }
+
+    // Points first, then 1st-place finishes, then 2nd-place finishes (the tie rule).
+    private List<HouseRow> Ranked => houses
+        .OrderByDescending(h => h.Points)
+        .ThenByDescending(h => h.P1)
+        .ThenByDescending(h => h.P2)
+        .ToList();
+
+    private List<Placement> CurrentPlacements =>
+        sportResults.TryGetValue(sport, out var list)
+            ? list.OrderBy(p => p.Place).ToList()
+            : new List<Placement>();
+
+    private static string PlaceLabel(int place) =>
+        place >= 1 && place <= placeLabels.Length ? placeLabels[place - 1] : place + "th";
+
+    private int PointsFor(int place) =>
+     place >= 1 && place <= placePoints.Length ? placePoints[place - 1] : 0;
+
+    private static string Initials(string name)
+    {
+        var letters = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]);
+        var result = string.Concat(letters).ToUpper();
+        return result == "" ? "?" : result;
+    }
+
+    private static string Dim(int n) => n == 0 ? "zero" : "";
 }

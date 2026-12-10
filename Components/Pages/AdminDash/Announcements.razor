@@ -1,5 +1,440 @@
-﻿<h3>Announcements</h3>
+﻿@page "/admin/announcements"
+@implements IDisposable
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IAnnouncementService Service
+
+<PageTitle>Announcements · Sports Up</PageTitle>
+
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Announcements</div>
+        <h1>Review submissions</h1>
+        <p class="page-sub">Coordinators submit announcements for their sports. Approve them before students can see them.</p>
+    </div>
+</div>
+
+@if (loadError is not null)
+{
+    <div class="an-error" style="margin-bottom:16px">@loadError</div>
+}
+
+<section class="su-card list-card">
+
+    @* ---------- status tabs ---------- *@
+    <div class="tabs" role="tablist">
+        <button type="button" role="tab" class="tab @(tab == Pending ? "on" : "")" aria-selected="@(tab == Pending)" @onclick="() => SetTab(Pending)">
+            Pending <span class="count @(Count(Pending) > 0 ? "alert" : "")">@Count(Pending)</span>
+        </button>
+        <button type="button" role="tab" class="tab @(tab == Approved ? "on" : "")" aria-selected="@(tab == Approved)" @onclick="() => SetTab(Approved)">
+            Approved <span class="count">@Count(Approved)</span>
+        </button>
+        <button type="button" role="tab" class="tab @(tab == Changes ? "on" : "")" aria-selected="@(tab == Changes)" @onclick="() => SetTab(Changes)">
+            Changes requested <span class="count">@Count(Changes)</span>
+        </button>
+        <button type="button" role="tab" class="tab @(tab == "" ? "on" : "")" aria-selected="@(tab == "")" @onclick="() => SetTab(string.Empty)">
+            All <span class="count">@items.Count</span>
+        </button>
+
+    </div>
+
+    @* ---------- search + sport filter ---------- *@
+    <div class="toolbar">
+        <div class="search">
+            <input type="text" placeholder="Search announcements…" @bind="search" @bind:event="oninput" @bind:after="ResetPage" />
+        </div>
+        <select @bind="sport" @bind:after="ResetPage">
+            <option value="">All sports</option>
+            @foreach (var s in items.Select(i => i.Sport).Distinct().OrderBy(x => x))
+            {
+                <option value="@s">@s</option>
+            }
+        </select>
+    </div>
+
+    <div class="list-head">
+        <h3>@TabTitle</h3>
+        <span>@Filtered.Count @(Filtered.Count == 1 ? "submission" : "submissions")</span>
+    </div>
+
+    <ul class="subs">
+        @foreach (var s in Paged)
+        {
+            <li class="sub">
+                <div class="sub-main">
+                    <div class="sub-title">
+                        <h4>@s.Title</h4>
+                        <span class="pill @StatusClass(s.Status)">@s.Status</span>
+                    </div>
+                    <p class="sub-body">@s.Body</p>
+                    <div class="sub-meta">
+                        <span>@s.Date.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        <span class="sep">·</span>
+                        <span>@s.Coordinator</span>
+                        <span class="sep">·</span>
+                        <span>@s.Sport</span>
+                        <span class="sep">·</span>
+                        <span>@s.House</span>
+                        <span class="sep">·</span>
+                        <span>@s.Audience</span>
+                        @if (s.HasEvent)
+                        {
+                            <span class="sep">·</span>
+                            <span>Calendar: @(s.EventDate?.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture))</span>
+                        }
+                    </div>
+                </div>
+                <button type="button" class="@(s.Status == Pending ? "an-btn" : "su-btn-outline")" @onclick="() => OpenReview(s)">@ActionLabel(s.Status)</button>
+            </li>
+        }
+        @if (!Paged.Any())
+        {
+            <li class="empty">@EmptyMessage</li>
+        }
+    </ul>
+
+    <div class="list-foot">
+        <span>Showing @(Filtered.Count == 0 ? 0 : (page - 1) * PageSize + 1)–@Math.Min(page * PageSize, Filtered.Count) of @Filtered.Count submissions</span>
+        <div class="pager">
+            <button type="button" disabled="@(page <= 1)" @onclick="() => page--" aria-label="Previous">&#8249;</button>
+            @for (var i = 1; i <= TotalPages; i++)
+            {
+                var n = i;
+                <button type="button" class="@(n == page ? "on" : "")" @onclick="() => page = n">@n</button>
+            }
+            <button type="button" disabled="@(page >= TotalPages)" @onclick="() => page++" aria-label="Next">&#8250;</button>
+        </div>
+    </div>
+</section>
+
+@* ================= Review modal ================= *@
+@if (reviewing is not null)
+{
+    var r = reviewing;
+    <div class="an-backdrop" @onclick="CloseReview">
+        <div class="an-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <div class="an-head">
+                <div>
+                    <span class="pill @StatusClass(r.Status)">@r.Status</span>
+                    <h2>@r.Title</h2>
+                </div>
+                <button type="button" class="an-x" aria-label="Close" @onclick="CloseReview">&times;</button>
+            </div>
+
+            <div class="an-body">
+                <dl class="an-detail">
+                    <div><dt>Sport</dt><dd>@r.Sport</dd></div>
+                    <div><dt>Coordinator</dt><dd>@r.Coordinator</dd></div>
+                    <div><dt>House</dt><dd>@r.House</dd></div>
+                    <div><dt>Audience</dt><dd>@r.Audience</dd></div>
+                    <div><dt>Submitted</dt><dd>@r.Date.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                    @if (r.HasEvent)
+                    {
+                        <div><dt>Event date</dt><dd>@(r.EventDate?.ToString("ddd, MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture))</dd></div>
+                        <div><dt>Time</dt><dd>@TimeText(r)</dd></div>
+                        <div><dt>Venue</dt><dd>@r.Venue</dd></div>
+                        <div><dt>Match</dt><dd>@MatchText(r)</dd></div>
+                    }
+                </dl>
+
+                <div class="an-label">Announcement</div>
+                <div class="an-text">@r.Body</div>
+
+                @if (r.Status == Pending)
+                {
+                    <p style="margin:12px 0 0;font-size:.875rem;color:var(--su-muted)">Once approved, only students of <strong>@r.House</strong> will see this announcement.</p>
+                }
+                @if (r.HasEvent && r.Status == Pending)
+                {
+                    <p style="margin:12px 0 0;font-size:.875rem;color:var(--su-muted)">Approving this will also add it to the Match Schedules calendar.</p>
+                }
+                @if (r.HasEvent && r.Status == Approved)
+                {
+                    <p style="margin:12px 0 0;font-size:.875rem;color:var(--su-muted)">This is on the Match Schedules calendar. Unpublish it to remove it.</p>
+                }
+
+                @if (r.Status == Changes && !string.IsNullOrWhiteSpace(r.Feedback))
+                {
+                    <div class="an-label">Your feedback to the coordinator</div>
+                    <div class="an-feedback">@r.Feedback</div>
+                }
+
+                @if (r.Status == Pending && askingChanges)
+                {
+                    <label class="an-label" for="feedback">What should the coordinator change?</label>
+                    <textarea id="feedback" rows="4" @bind="feedback" @bind:event="oninput"
+                              placeholder="e.g. Please add the venue and the time of the match."></textarea>
+                }
+
+                @if (error is not null)
+                {
+                    <div class="an-error">@error</div>
+                }
+            </div>
+
+            <div class="an-foot">
+                @if (r.Status == Pending && askingChanges)
+                {
+                    <button type="button" class="su-btn-outline" @onclick="() => { askingChanges = false; error = null; }">Back</button>
+                    <button type="button" class="an-btn" @onclick="SendChanges">Send feedback</button>
+                }
+                else if (r.Status == Pending)
+                {
+                    <button type="button" class="su-btn-outline" @onclick="CloseReview">Cancel</button>
+                    <button type="button" class="an-btn-warn" @onclick="StartChanges">Request changes</button>
+                    <button type="button" class="an-btn" @onclick="Approve">Approve &amp; @(r.HasEvent ? "add to calendar" : "publish")</button>
+                }
+                else if (r.Status == Approved)
+                {
+                    <button type="button" class="su-btn-outline" @onclick="CloseReview">Close</button>
+                    <button type="button" class="an-btn-warn" @onclick="Unpublish">Unpublish</button>
+                }
+                else
+                {
+                    <button type="button" class="su-btn-outline" @onclick="CloseReview">Close</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <div class="an-toast">@notice</div>
+}
 
 @code {
+    private const string Approved = "Approved";
+    private const string Pending = "Pending review";
+    private const string Changes = "Changes requested";
 
+    private List<CoordinatorAnnouncement> items = new();
+    private string? loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        Service.Changed += OnServiceChanged;
+    }
+
+    public void Dispose() => Service.Changed -= OnServiceChanged;
+
+    // a coordinator just sent (or edited) an announcement: show it right away
+    private void OnServiceChanged() =>
+        _ = InvokeAsync(async () =>
+        {
+            await Load();
+            StateHasChanged();
+        });
+
+    private async Task Load()
+    {
+        try
+        {
+            items = await Service.GetAllAsync();
+            loadError = null;
+            FixPage();
+        }
+        catch (Exception)
+        {
+            loadError = "Could not load announcements from the database. Check that SQL Server is running.";
+        }
+    }
+
+    private static string TimeText(CoordinatorAnnouncement a) =>
+        a.StartTime is { } st && a.EndTime is { } en
+            ? $"{DateTime.Today.Add(st).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)} – {DateTime.Today.Add(en).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}"
+            : "";
+
+    private static string MatchText(CoordinatorAnnouncement a) =>
+        string.IsNullOrWhiteSpace(a.Home) ? a.Title
+        : string.IsNullOrWhiteSpace(a.Away) ? a.Home!
+        : $"{a.Home} vs {a.Away}";
+
+    // ----- list state -----
+    private const int PageSize = 5;
+    private string tab = Pending;          // opens on the announcements waiting for a decision
+    private string search = "", sport = "";
+    private int page = 1;
+
+    private List<CoordinatorAnnouncement> Filtered => items
+        .Where(i => tab == "" || i.Status == tab)
+        .Where(i => string.IsNullOrWhiteSpace(search)
+                 || i.Title.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+                 || i.Body.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(i => sport == "" || i.Sport == sport)
+        .OrderByDescending(i => i.Date)
+        .ToList();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+    private IEnumerable<CoordinatorAnnouncement> Paged => Filtered.Skip((page - 1) * PageSize).Take(PageSize);
+
+    private int Count(string s) => items.Count(i => i.Status == s);
+    private void ResetPage() => page = 1;
+    private void FixPage() => page = Math.Clamp(page, 1, TotalPages);
+
+    private void SetTab(string value)
+    {
+        tab = value;
+        page = 1;
+    }
+
+    private string TabTitle => tab switch
+    {
+        Pending => "Waiting for your decision",
+        Approved => "Published announcements",
+        Changes => "Returned to coordinators",
+        _ => "All submissions"
+    };
+
+    private string EmptyMessage
+    {
+        get
+        {
+            if (items.Count == 0) return "No submissions yet. Coordinators' announcements will appear here for your approval.";
+            if (!string.IsNullOrWhiteSpace(search) || sport != "") return "No submissions match your search.";
+            return tab switch
+            {
+                Pending => "You're all caught up. Nothing is waiting for review.",
+                Approved => "No approved announcements yet.",
+                Changes => "No announcements have been returned for changes.",
+                _ => "No submissions."
+            };
+        }
+    }
+
+    private static string StatusClass(string s) => s switch
+    {
+        Approved => "approved",
+        Pending => "pending",
+        _ => "changes"
+    };
+
+    private static string ActionLabel(string s) => s switch
+    {
+        Approved => "View submission",
+        Pending => "Review submission",
+        _ => "View feedback"
+    };
+
+    // ----- review modal -----
+    private CoordinatorAnnouncement? reviewing;
+    private bool askingChanges;
+    private string feedback = "";
+    private string? error;
+    private string? notice;
+
+    private void OpenReview(CoordinatorAnnouncement s)
+    {
+        reviewing = s;
+        askingChanges = false;
+        feedback = "";
+        error = null;
+    }
+
+    private void CloseReview()
+    {
+        reviewing = null;
+        askingChanges = false;
+        feedback = "";
+        error = null;
+    }
+
+    private async Task Approve()
+    {
+        if (reviewing is null) return;
+        error = null;
+
+        try
+        {
+            // never double-book a venue
+            if (reviewing.HasEvent)
+            {
+                var clash = await Service.FindVenueConflictAsync(reviewing);
+                if (clash is not null)
+                {
+                    error = $"{reviewing.Venue} is already booked at that time by “{clash}”. Ask the coordinator to pick another time or venue.";
+                    return;
+                }
+            }
+
+            await Service.SetStatusAsync(reviewing.Id, Approved);   // publishes it (and adds it to the calendar)
+        }
+        catch (Exception)
+        {
+            error = "Could not save to the database. Please try again.";
+            return;
+        }
+
+        var title = reviewing.Title;
+        var onCalendar = reviewing.HasEvent;
+        CloseReview();
+        await Load();
+        _ = Notify(onCalendar
+            ? $"“{title}” approved, published and added to the Match Schedules calendar."
+            : $"“{title}” approved and published.");
+    }
+
+    private void StartChanges()
+    {
+        askingChanges = true;
+        error = null;
+    }
+
+    private async Task SendChanges()
+    {
+        if (reviewing is null) return;
+        if (feedback.Trim().Length < 5)
+        {
+            error = "Please tell the coordinator what to change.";
+            return;
+        }
+
+        try
+        {
+            await Service.SetStatusAsync(reviewing.Id, Changes, feedback.Trim());
+        }
+        catch (Exception)
+        {
+            error = "Could not save to the database. Please try again.";
+            return;
+        }
+
+        var title = reviewing.Title;
+        CloseReview();
+        await Load();
+        _ = Notify($"Feedback sent for “{title}”.");
+    }
+
+    private async Task Unpublish()
+    {
+        if (reviewing is null) return;
+
+        try
+        {
+            await Service.SetStatusAsync(reviewing.Id, Pending, null);   // students stop seeing it, and it leaves the calendar
+        }
+        catch (Exception)
+        {
+            error = "Could not save to the database. Please try again.";
+            return;
+        }
+
+        var title = reviewing.Title;
+        var wasOnCalendar = reviewing.HasEvent;
+        CloseReview();
+        await Load();
+        _ = Notify(wasOnCalendar
+            ? $"“{title}” unpublished and removed from the calendar."
+            : $"“{title}” unpublished and returned to pending.");
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3000);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
 }

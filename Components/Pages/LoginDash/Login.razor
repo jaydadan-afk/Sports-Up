@@ -1,8 +1,13 @@
-﻿
-@page "/"
+﻿@page "/"
 @page "/login"
 @layout LoginLayout
 @using System.ComponentModel.DataAnnotations
+@using SportsUp.Models
+@using SportsUp.Services
+@using SportsUp.Services.Interfaces
+@inject NavigationManager Nav
+@inject IAuthService Auth
+@inject UserSession Session
 
 <PageTitle>Login - Sports Up</PageTitle>
 
@@ -22,37 +27,44 @@
                 <DataAnnotationsValidator />
 
                 <div class="input-group">
-                    <label for="email">Email Address</label>
-                    <InputText id="email"
+                    <label for="username">Username</label>
+                    <InputText id="username"
                                class="form-input"
-                               @bind-Value="loginModel.Email"
-                               placeholder="Enter your email address" />
-                    <ValidationMessage For="@(() => loginModel.Email)" />
+                               @bind-Value="loginModel.Username"
+                               placeholder="e.g 2024-1135"
+                               autocomplete="username" />
+                    <ValidationMessage For="@(() => loginModel.Username)" />
                 </div>
 
                 <div class="input-group">
                     <label for="password">Password</label>
-                    <InputText id="password"
-                               class="form-input"
-                               type="password"
-                               @bind-Value="loginModel.Password"
-                               placeholder="Enter your password" />
+                    <div class="password-wrap">
+                        <InputText id="password"
+                                   class="form-input"
+                                   type="@(showPassword ? "text" : "password")"
+                                   @bind-Value="loginModel.Password"
+                                   placeholder="Enter your password"
+                                   autocomplete="current-password" />
+                        <button type="button" class="toggle-password" @onclick="() => showPassword = !showPassword"
+                                aria-label="@(showPassword ? "Hide password" : "Show password")">
+                            @(showPassword ? "Hide" : "Show")
+                        </button>
+                    </div>
                     <ValidationMessage For="@(() => loginModel.Password)" />
                 </div>
 
-               
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <p class="message" role="alert">@message</p>
+                }
 
-                <button type="submit" class="login-button">
-                    Sign In
+                <button type="submit" class="login-button" disabled="@busy">
+                    @(busy ? "Signing in…" : "Sign In")
                 </button>
 
             </EditForm>
 
-            @if (!string.IsNullOrEmpty(message))
-            {
-                <p class="message">@message</p>
-            }
-
+       
         </div>
 
     </div>
@@ -89,17 +101,50 @@
 @code {
     private LoginModel loginModel = new();
     private string? message;
+    private bool busy;
+    private bool showPassword;
 
-    private void HandleLogin()
+    // Opening the login page (or pressing "Log out") always signs the previous user out.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        message = "Login is not connected to the database yet.";
+        if (firstRender) await Session.SignOutAsync();
+    }
+
+    private async Task HandleLogin()
+    {
+        message = null;
+        busy = true;
+
+        var result = await Auth.LoginAsync(loginModel.Username.Trim(), loginModel.Password);
+
+        busy = false;
+
+        if (!result.Success || result.User is null)
+        {
+            message = result.Message ?? "Incorrect username or password.";
+            loginModel.Password = string.Empty;
+            return;
+        }
+
+        await Session.SignInAsync(result.User);
+
+        // Each role goes to its own area:
+        //   Admin              -> admin/dashboard
+        //   SportsCoordinator  -> coordinator/dashboard (limited to their house and assigned sports)
+        if (result.User.Role == Roles.Student)
+        {
+            await Session.SignOutAsync();
+            message = "The student portal is not available yet.";
+            return;
+        }
+
+        Nav.NavigateTo(UserSession.HomeFor(result.User.Role));
     }
 
     public class LoginModel
     {
-        [Required(ErrorMessage = "Email address is required.")]
-        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
-        public string Email { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Username is required.")]
+        public string Username { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Password is required.")]
         public string Password { get; set; } = string.Empty;

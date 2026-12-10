@@ -1,0 +1,185 @@
+﻿@page "/coordinator/schedules"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IMatchScheduleService Schedules
+@inject IMatchResultService ResultService
+
+<PageTitle>Match Schedules · Sports Up</PageTitle>
+
+<div class="rg cs-page">
+    <h1 class="rg-title">Match Schedules</h1>
+    <p class="rg-sub">The official game-day sheet set by the Admin. Your house's games are highlighted.</p>
+
+    <div class="rg-banner">
+        <span>@Department &nbsp;·&nbsp; @string.Join(" and ", Profile?.Sports.Select(s => s.Name) ?? Enumerable.Empty<string>())</span>
+        <span class="rg-preview">@MineCount of your games · @games.Count total</span>
+    </div>
+
+    <div class="cs-filters" role="tablist">
+        @foreach (var (key, label) in filters)
+        {
+            var k = key;
+            <button type="button" role="tab" aria-selected="@(filter == k)" class="cs-chip @(filter == k ? "on" : "")" @onclick="() => filter = k">@label</button>
+        }
+    </div>
+
+    <div class="rg-card cs-panel">
+        <h2 class="cs-title">Game day sheet</h2>
+
+        @if (!Filtered.Any())
+        {
+            <div class="cs-empty">
+                <strong>@(games.Count == 0 ? "No games have been scheduled yet." : "No games in this view.")</strong>
+                <p>@(games.Count == 0 ? "The Admin adds games under Match Management → Match Schedules." : "Try another filter.")</p>
+            </div>
+        }
+
+        @foreach (var day in Days)
+        {
+            <section class="cs-day">
+                <header class="cs-date">
+                    <strong>@day.Key.ToString("MMMM d, yyyy")</strong>
+                    <span>@day.Key.ToString("dddd") · @day.Count() @(day.Count() == 1 ? "game" : "games")</span>
+                </header>
+
+                <div class="cs-table" role="table">
+                    <div class="cs-row cs-head" role="row">
+                        <span>Time</span><span>Game</span><span>Competing teams</span><span>Category</span><span>Venue</span><span></span>
+                    </div>
+                    @foreach (var g in day)
+                    {
+                        <div class="cs-row @(g.IsMine ? "mine" : "")" role="row">
+                            <span class="cs-time" data-label="Time">@g.Time</span>
+                            <span class="cs-game" data-label="Game">
+                                <b>@(g.GameNo is null ? "–" : $"Game {g.GameNo}")</b>
+                                <small>@g.Sport</small>
+                            </span>
+                            <span class="cs-teams" data-label="Teams">
+                                <em class="@(g.HomeIsMe ? "me" : "")">@g.Home</em>
+                                <i>vs</i>
+                                <em class="@(g.AwayIsMe ? "me" : "")">@g.Away</em>
+                            </span>
+                            <span data-label="Category"><span class="cs-cat">@g.Category</span></span>
+                            <span data-label="Venue">@g.Venue</span>
+                            <span class="cs-state">
+                                @if (g.Score is not null)
+                                {
+                                    <span class="cs-score">@g.Score</span>
+                                }
+                                @if (g.Badge is not null)
+                                {
+                                    <span class="cs-badge @g.BadgeClass">@g.Badge</span>
+                                }
+                                @if (g.CanSubmit)
+                                {
+                                    <a class="rg-btn small" href="/coordinator/results">Send result</a>
+                                }
+                            </span>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <div class="cs-legend">
+            <span><i class="mine-dot"></i> Your house's games</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private class Game
+    {
+        public DateTime Date { get; set; }
+        public string Time { get; set; } = "";
+        public int? GameNo { get; set; }
+        public string Home { get; set; } = "";
+        public string Away { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Sport { get; set; } = "";
+        public string Venue { get; set; } = "";
+        public bool IsMine { get; set; }
+        public bool HomeIsMe { get; set; }
+        public bool AwayIsMe { get; set; }
+        public string? Score { get; set; }
+        public string? Badge { get; set; }
+        public string BadgeClass { get; set; } = "";
+        public bool CanSubmit { get; set; }
+    }
+
+    private List<Game> games = new();
+    private List<(string Key, string Label)> filters = new();
+    private string filter = "all";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Profile is null) return;
+
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        var matches = await Schedules.GetAsync(sportIds);
+        var results = (await ResultService.GetAsync(sportIds)).ToDictionary(r => r.MatchId);
+        var now = DateTime.Now;
+
+        games = matches
+            .Where(m => m.Status != "Cancelled")
+            .OrderBy(m => m.MatchDate).ThenBy(m => m.StartTime).ThenBy(m => m.GameNo)
+            .Select(m =>
+            {
+                var mine = m.HomeHouseId == Profile.HouseId || m.AwayHouseId == Profile.HouseId;
+                results.TryGetValue(m.MatchId, out var res);
+                var played = m.MatchDate.Date.Add(m.StartTime) <= now;
+
+                var g = new Game
+                {
+                    Date = m.MatchDate.Date,
+                    Time = DateTime.Today.Add(m.StartTime).ToString("h:mm tt"),
+                    GameNo = m.GameNo,
+                    Home = m.HomeHouseName,
+                    Away = m.AwayHouseName,
+                    Category = string.IsNullOrWhiteSpace(m.Category) ? "Open" : m.Category!,
+                    Sport = m.SportName,
+                    Venue = m.Venue ?? "TBA",
+                    IsMine = mine,
+                    HomeIsMe = m.HomeHouseId == Profile.HouseId,
+                    AwayIsMe = m.AwayHouseId == Profile.HouseId
+                };
+
+                if (res is not null && res.Status == "Confirmed")
+                {
+                    g.Score = $"{res.HomeScore} – {res.AwayScore}";
+                    g.Badge = "Official"; g.BadgeClass = "ok";
+                }
+                else if (res is not null && mine)
+                {
+                    g.Badge = res.Status == "Returned" ? "Correction requested" : "Pending review";
+                    g.BadgeClass = res.Status == "Returned" ? "warn" : "pending";
+                    g.CanSubmit = res.Status == "Returned";
+                }
+                else if (mine && played && m.TeamsSet)
+                {
+                    g.CanSubmit = true;
+                }
+                return g;
+            })
+            .ToList();
+
+        filters = new() { ("all", "All games"), ("mine", $"{Department} games") };
+        filters.AddRange(games.Select(g => g.Category).Distinct().OrderBy(c => c).Select(c => ("cat:" + c, c)));
+        filters.AddRange(Profile.Sports.Count > 1 ? Profile.Sports.Select(s => ("sport:" + s.Name, s.Name)) : Enumerable.Empty<(string, string)>());
+    }
+
+    private int MineCount => games.Count(g => g.IsMine);
+
+    private IEnumerable<Game> Filtered => games.Where(g =>
+        filter == "all" ? true
+        : filter == "mine" ? g.IsMine
+        : filter.StartsWith("cat:") ? g.Category == filter.Substring(4)
+        : filter.StartsWith("sport:") && g.Sport == filter.Substring(6));
+
+    private IEnumerable<IGrouping<DateTime, Game>> Days => Filtered.GroupBy(g => g.Date);
+}

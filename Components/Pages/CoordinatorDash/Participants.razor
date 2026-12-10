@@ -1,0 +1,138 @@
+﻿@page "/coordinator/participants"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IRegistrationService Registrations
+
+<PageTitle>Participants · Sports Up</PageTitle>
+
+<div class="pt">
+    <h1 class="pt-title">Participants</h1>
+    <p class="pt-sub">Manage student participation in your assigned sports.</p>
+
+    <div class="pt-banner">
+        <span>@Department &nbsp;·&nbsp; @string.Join(" and ", Profile?.Sports.Select(s => s.Name) ?? Enumerable.Empty<string>()) &nbsp;·&nbsp; Assigned department and sports only</span>
+        <span class="pt-preview">Live data</span>
+    </div>
+
+    <div class="pt-chips">
+        @foreach (var (key, label) in filters)
+        {
+            <button type="button" class="pt-chip @(filter == key ? "on" : "")" @onclick="() => SetFilter(key)">@label</button>
+        }
+    </div>
+
+    @* ---------- view details ---------- *@
+    @if (selected is not null)
+    {
+        <div class="pt-card pt-panel">
+            <div class="pt-panel-head">
+                <h2>Participant details</h2>
+                <button type="button" class="pt-x" aria-label="Close" @onclick="Close">&times;</button>
+            </div>
+            <div class="pt-details">
+                <div><span>Student ID</span><strong>@selected.StudentId</strong></div>
+                <div><span>Student name</span><strong>@selected.Name</strong></div>
+                <div><span>Sport</span><strong>@selected.Sport</strong></div>
+                <div><span>Registration</span><strong>@selected.Status</strong></div>
+                <div><span>Department</span><strong>@Department</strong></div>
+            </div>
+        </div>
+    }
+
+    @* ---------- table ---------- *@
+    <div class="pt-card">
+        <div class="pt-table-wrap">
+            <table class="pt-table">
+                <thead>
+                    <tr>
+                        <th>STUDENT ID</th>
+                        <th>STUDENT NAME</th>
+                        <th>SPORT</th>
+                        <th>REGISTRATION</th>
+                        <th>ACTION</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Filtered)
+                    {
+                        <tr>
+                            <td>@p.StudentId</td>
+                            <td>@p.Name</td>
+                            <td>@p.Sport</td>
+                            <td>@p.Status</td>
+                            <td class="pt-actions">
+                                <button type="button" class="pt-link" @onclick="() => OpenView(p)">View details</button>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Filtered.Any())
+                    {
+                        <tr><td colspan="5" class="pt-empty">No participants match this filter.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="pt-note">All participants belong to @Department.</p>
+    </div>
+
+    <p class="pt-totals">@items.Count total participants · @items.Count(i => i.Status == "Approved") approved · @items.Count(i => i.Status == "Pending") pending</p>
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private class Participant
+    {
+        public string StudentId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Sport { get; set; } = "";
+        public string Status { get; set; } = "Approved";
+    }
+
+    private List<(string Key, string Label)> filters = new();
+    private List<Participant> items = new();
+
+    private string filter = "all";
+    private Participant? selected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Profile is null) return;
+
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        var regs = await Registrations.GetAsync(Profile.HouseId, sportIds);
+
+        // declined registrations are not participants
+        items = regs
+            .Where(r => r.Status != "Declined")
+            .Select(r => new Participant
+            {
+                StudentId = r.StudentNumber,
+                Name = r.StudentName,
+                Sport = r.SportName,
+                Status = r.Status
+            })
+            .OrderBy(p => p.Name)
+            .ToList();
+
+        filters = new() { ("all", "All sports") };
+        filters.AddRange(Profile.Sports.Select(s => (s.Name, s.Name)));
+        filters.Add(("pending", "Pending only"));
+        filters.Add(("approved", "Approved only"));
+    }
+
+    private IEnumerable<Participant> Filtered => items.Where(p => filter switch
+    {
+        "all" => true,
+        "pending" => p.Status == "Pending",
+        "approved" => p.Status == "Approved",
+        _ => p.Sport == filter
+    });
+
+    private void SetFilter(string key) { filter = key; selected = null; }
+    private void OpenView(Participant p) => selected = p;
+    private void Close() => selected = null;
+}

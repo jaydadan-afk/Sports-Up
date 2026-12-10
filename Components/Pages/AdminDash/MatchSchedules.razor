@@ -1,5 +1,709 @@
-﻿<h3>MatchSchedules</h3>
+﻿@page "/admin/match-schedules"
+@implements IDisposable
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IAnnouncementService Announcements
+@inject IMatchScheduleService ScheduleService
+@inject IMatchResultService ResultService
+@inject ISportService SportService
+@inject IHouseService HouseService
+@inject IJSRuntime JS
+
+<PageTitle>Match Schedules | Sports Up</PageTitle>
+
+<div class="sched-page">
+
+    <!-- Header -->
+    <div class="page-head">
+        <div>
+            <h1>Match Schedules</h1>
+            <p>Build the game-day sheet. Coordinators see their games here and send results for them.</p>
+        </div>
+        <button class="btn-primary" @onclick="ScheduleMatch">+ Schedule match</button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="filters">
+            <select class="filter-select" @bind="SportFilter">
+                <option value="">All sports</option>
+                @foreach (var s in Sports)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+
+            <select class="filter-select" @bind="VenueFilter">
+                <option value="">All venues</option>
+                @foreach (var v in Venues)
+                {
+                    <option value="@v">@v</option>
+                }
+            </select>
+        </div>
+
+        <div class="view-toggle">
+            <button class="@(View == "Game day" ? "active" : "")" @onclick='() => View = "Game day"'>Game day</button>
+            <button class="@(View == "Month" ? "active" : "")" @onclick='() => View = "Month"'>Month</button>
+            <button class="@(View == "Week" ? "active" : "")" @onclick='() => View = "Week"'>Week</button>
+            <button class="@(View == "List" ? "active" : "")" @onclick='() => View = "List"'>List</button>
+        </div>
+    </div>
+
+    <div class="sched-layout">
+
+        <!-- ================= Calendar ================= -->
+        <div class="panel calendar-panel">
+            <div class="cal-head">
+                <h2>@Title</h2>
+                <div class="cal-nav" style="@(View == "Game day" ? "display:none" : "")">
+                    <button class="page-btn" @onclick="Prev">&#8249;</button>
+                    <button class="btn-outline today-btn" @onclick="GoToday">Today</button>
+                    <button class="page-btn" @onclick="Next">&#8250;</button>
+                </div>
+            </div>
+
+            @if (View == "Game day")
+            {
+                @if (!GameDays.Any())
+                {
+                    <div class="gd-empty">
+                        <strong>No games on the sheet yet</strong>
+                        <p>Add the first game. Coordinators will see it right away.</p>
+                        <button type="button" class="btn-primary" @onclick="ScheduleMatch">+ Schedule match</button>
+                    </div>
+                }
+
+                @foreach (var day in GameDays)
+                {
+                    <section class="gd-day">
+                        <header class="gd-date">
+                            <strong>@day.Key.ToString("MMMM d, yyyy")</strong>
+                            <span>@day.Key.ToString("dddd") · @day.Count() @(day.Count() == 1 ? "game" : "games")</span>
+                        </header>
+
+                        <div class="gd-table" role="table">
+                            <div class="gd-row gd-head" role="row">
+                                <span>Time</span><span>Game</span><span>Competing teams</span><span>Category</span><span>Venue</span><span></span>
+                            </div>
+                            @foreach (var e in day)
+                            {
+                                <div class="gd-row @(e.Status == "Cancelled" ? "cancelled" : "")" role="row">
+                                    <span class="gd-time" data-label="Time">@e.Start.ToString("h:mm tt")</span>
+                                    <span class="gd-game" data-label="Game">
+                                        <b>@(e.GameNo is null ? "–" : $"Game {e.GameNo}")</b>
+                                        <small>@e.Sport</small>
+                                    </span>
+                                    <span class="gd-teams" data-label="Teams">
+                                        <em class="@(e.HomeSet ? "" : "tbd")">@e.Home</em>
+                                        <i>vs</i>
+                                        <em class="@(e.AwaySet ? "" : "tbd")">@e.Away</em>
+                                    </span>
+                                    <span data-label="Category"><span class="gd-cat">@e.Category</span></span>
+                                    <span data-label="Venue">@e.Venue</span>
+                                    <span class="gd-actions">
+                                        @if (!string.IsNullOrEmpty(e.Result))
+                                        {
+                                            <span class="gd-result @e.ResultClass">@e.Result</span>
+                                        }
+                                        @if (e.Source is not null)
+                                        {
+                                            <a href="#" @onclick="() => OpenEdit(e.Source)" @onclick:preventDefault>Edit</a>
+                                            <a href="#" class="gd-del" @onclick="() => DeleteMatch(e.Source)" @onclick:preventDefault>Delete</a>
+                                        }
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+            }
+            else if (View == "Month")
+            {
+                <div class="cal-grid cal-dow">
+                    @foreach (var d in new[] { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" })
+                    {
+                        <div>@d</div>
+                    }
+                </div>
+
+                <div class="cal-grid cal-body">
+                    @foreach (var day in MonthDays)
+                    {
+                        var events = EventsOn(day).ToList();
+                        <div class="cal-cell @(day.Month != Cursor.Month ? "other" : "") @(day == Today ? "is-today" : "")">
+                            <span class="day-num">@day.Day</span>
+                            @foreach (var e in events.Take(3))
+                            {
+                                <div class="chip @TypeClass(e.Type)" title="@e.Tooltip">@e.Chip</div>
+                            }
+                            @if (events.Count > 3)
+                            {
+                                <div class="more">+@(events.Count - 3) more</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else if (View == "Week")
+            {
+                <div class="week-grid">
+                    @foreach (var day in WeekDays)
+                    {
+                        <div class="week-col @(day == Today ? "is-today" : "")">
+                            <div class="week-head">
+                                <span>@day.ToString("ddd").ToUpper()</span>
+                                <strong>@day.Day</strong>
+                            </div>
+                            @foreach (var e in EventsOn(day))
+                            {
+                                <div class="week-card @TypeClass(e.Type)">
+                                    <div class="wc-time">@e.TimeRange</div>
+                                    <div class="wc-title">@e.Sport · @e.Category</div>
+                                    <div class="wc-sub">@e.Matchup</div>
+                                    <div class="wc-sub">@e.Venue</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Date</th><th>Time</th><th>Sport</th><th>Match</th><th>Venue</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in ListEvents)
+                        {
+                            <tr>
+                                <td class="strong">@e.Date.ToString("MMM d, ddd")</td>
+                                <td>@e.TimeRange</td>
+                                <td>@e.Sport · @e.Category</td>
+                                <td>@e.Matchup</td>
+                                <td>@e.Venue</td>
+                            </tr>
+                        }
+                        @if (!ListEvents.Any())
+                        {
+                            <tr><td colspan="5" class="empty">No fixtures in this period.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <div class="legend">
+                <span><i class="dot-court"></i> Court sports</span>
+                <span><i class="dot-esports"></i> Esports</span>
+                <span><i class="dot-individual"></i> Individual</span>
+                <span><i class="dot-special"></i> Special events</span>
+            </div>
+        </div>
+
+        <!-- ================= Side column ================= -->
+        <div class="side-col">
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Upcoming matches</h2>
+                    <span class="panel-count">@Upcoming.Count fixtures</span>
+                </div>
+
+                @foreach (var e in Upcoming)
+                {
+                    <div class="up-item">
+                        <div class="up-date">
+                            @e.Date.ToString("dddd, MMMM d").ToUpper()
+                            @if (e.Date == Today)
+                            {
+                                <span class="today-tag">TODAY</span>
+                            }
+                        </div>
+                        <div class="up-sport">@e.Sport · @e.Category</div>
+                        <div class="up-teams">@e.Home</div>
+                        <div class="up-vs">vs @e.Away</div>
+                        <div class="up-meta">@e.TimeRange &nbsp;·&nbsp; @e.Venue</div>
+                    </div>
+                }
+                @if (!Upcoming.Any())
+                {
+                    <div class="empty">No upcoming fixtures.</div>
+                }
+
+                <a href="#" class="view-all" @onclick='() => View = "List"' @onclick:preventDefault>View all fixtures &rarr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ================= Schedule / edit a game ================= *@
+@if (mode != "")
+{
+    <div class="gd-backdrop" @onclick="CloseForm">
+        <div class="gd-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <div class="gd-modal-head">
+                <div>
+                    <h2>@(mode == "add" ? "Schedule a game" : "Edit game")</h2>
+                    <p>Teams, time and venue appear on the coordinators' pages right after you save.</p>
+                </div>
+                <button type="button" class="gd-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="gd-form">
+                <label>
+                    Sport
+                    <select @bind="draftSportId" @bind:after="SuggestGameNo">
+                        <option value="0">Select a sport</option>
+                        @foreach (var s in sportList.Where(s => s.Status == "Active"))
+                        {
+                            <option value="@s.SportId">@s.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Game number
+                    <input type="number" min="1" placeholder="e.g. 1" @bind="draftGameNo" />
+                </label>
+
+                <label>
+                    Date
+                    <input type="date" @bind="draftDate" />
+                </label>
+                <label>
+                    Category
+                    <select @bind="draftCategory">
+                        @foreach (var c in new[] { "Men", "Women", "Mixed", "Open" })
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    </select>
+                </label>
+
+                <label>
+                    Start time
+                    <input type="time" @bind="draftStart" />
+                </label>
+                <label>
+                    End time <em>(optional)</em>
+                    <input type="time" @bind="draftEnd" />
+                </label>
+
+                <label>
+                    Home team
+                    <select @bind="draftHomeId">
+                        <option value="0">Not decided yet (type a label)</option>
+                        @foreach (var h in houseList)
+                        {
+                            <option value="@h.HouseId">@h.Name</option>
+                        }
+                    </select>
+                    @if (draftHomeId == 0)
+                    {
+                        <input type="text" maxlength="30" placeholder="e.g. TOP 1" @bind="draftHomeLabel" @bind:event="oninput" />
+                    }
+                </label>
+                <label>
+                    Away team
+                    <select @bind="draftAwayId">
+                        <option value="0">Not decided yet (type a label)</option>
+                        @foreach (var h in houseList)
+                        {
+                            <option value="@h.HouseId">@h.Name</option>
+                        }
+                    </select>
+                    @if (draftAwayId == 0)
+                    {
+                        <input type="text" maxlength="30" placeholder="e.g. TOP 4" @bind="draftAwayLabel" @bind:event="oninput" />
+                    }
+                </label>
+
+                <label>
+                    Venue
+                    <input type="text" list="gd-venues" maxlength="80" placeholder="e.g. Covered Court" @bind="draftVenue" @bind:event="oninput" />
+                    <datalist id="gd-venues">
+                        @foreach (var v in Venues)
+                        {
+                            <option value="@v"></option>
+                        }
+                    </datalist>
+                </label>
+                <label>
+                    Status
+                    <select @bind="draftStatus">
+                        @foreach (var s in new[] { "Scheduled", "Ongoing", "Completed", "Cancelled" })
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </label>
+            </div>
+
+            @if (error is not null)
+            {
+                <div class="gd-error" role="alert">@error</div>
+            }
+
+            <div class="gd-modal-foot">
+                <button type="button" class="btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="btn-primary" disabled="@saving" @onclick="SaveMatch">@(saving ? "Saving…" : (mode == "add" ? "Save game" : "Save changes"))</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
 
 @code {
+    private class MatchEvent
+    {
+        public DateTime Date { get; set; }
+        public TimeOnly Start { get; set; }
+        public TimeOnly End { get; set; }
+        public string Sport { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Home { get; set; } = "";
+        public string Away { get; set; } = "";
+        public string Venue { get; set; } = "";
+        public string Type { get; set; } = "Court";   // Court | Esports | Individual | Special
+        public string Label { get; set; } = "";
+        public bool FromAnnouncement { get; set; }
+        public string House { get; set; } = "";
+        public int? GameNo { get; set; }
+        public string Status { get; set; } = "Scheduled";
+        public bool HomeSet { get; set; } = true;
+        public bool AwaySet { get; set; } = true;
+        public string? Result { get; set; }
+        public string ResultClass { get; set; } = "";
+        public MatchSchedule? Source { get; set; }
 
+        public string Chip => $"{Start:H:mm} {(string.IsNullOrEmpty(Label) ? Sport : Label)}";
+        public string TimeRange => $"{Start:h:mm tt} – {End:h:mm tt}";
+        public string Matchup => string.IsNullOrEmpty(Away) ? Home : $"{Home} vs {Away}";
+        public string Tooltip => $"{Sport} · {Category}\n{Matchup}\n{TimeRange} · {Venue}" + (FromAnnouncement ? $"\n(Approved announcement · {House})" : "");
+    }
+
+    // ----- games saved on the schedule (from the database) -----
+    private List<MatchSchedule> matches = new();
+    private List<Sport> sportList = new();
+    private List<House> houseList = new();
+    private Dictionary<int, MatchResult> resultsByMatch = new();
+    private List<MatchEvent> Scheduled = new();
+
+    // ----- approved coordinator announcements (from the database) -----
+    private List<MatchEvent> Published = new();
+
+    private List<MatchEvent> AllEvents => Scheduled.Concat(Published).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSchedule();
+        await LoadPublished();
+        Announcements.Changed += OnAnnouncementsChanged;
+    }
+
+    public void Dispose() => Announcements.Changed -= OnAnnouncementsChanged;
+
+    private void OnAnnouncementsChanged() =>
+        _ = InvokeAsync(async () =>
+        {
+            await LoadPublished();
+            StateHasChanged();
+        });
+
+    private async Task LoadPublished()
+    {
+        try
+        {
+            var approved = await Announcements.GetCalendarEventsAsync();
+            Published = approved
+                .Where(a => a.EventDate.HasValue && a.StartTime.HasValue && a.EndTime.HasValue)
+                .Select(a => new MatchEvent
+                {
+                    Date = a.EventDate!.Value.Date,
+                    Start = TimeOnly.FromTimeSpan(a.StartTime!.Value),
+                    End = TimeOnly.FromTimeSpan(a.EndTime!.Value),
+                    Sport = a.Sport,
+                    Category = string.IsNullOrWhiteSpace(a.Category) ? "Open" : a.Category!,
+                    Home = string.IsNullOrWhiteSpace(a.Home) ? a.Title : a.Home!,
+                    Away = a.Away ?? "",
+                    Venue = a.Venue ?? "",
+                    Type = string.IsNullOrWhiteSpace(a.EventType) ? "Special" : a.EventType!,
+                    FromAnnouncement = true,
+                    House = a.House
+                })
+                .ToList();
+        }
+        catch (Exception)
+        {
+            Published = new();
+        }
+    }
+
+    private async Task LoadSchedule()
+    {
+        sportList = await SportService.GetSportsAsync();
+        houseList = await HouseService.GetAllAsync(activeOnly: true);
+        matches = await ScheduleService.GetAsync();
+        resultsByMatch = (await ResultService.GetAsync()).ToDictionary(r => r.MatchId);
+
+        var categoryOf = sportList.ToDictionary(s => s.SportId, s => s.CategoryName);
+
+        Scheduled = matches.Select(m =>
+        {
+            resultsByMatch.TryGetValue(m.MatchId, out var res);
+            var start = TimeOnly.FromTimeSpan(m.StartTime);
+            var cat = categoryOf.TryGetValue(m.SportId, out var c) ? c : "";
+
+            return new MatchEvent
+            {
+                Date = m.MatchDate.Date,
+                Start = start,
+                End = m.EndTime is null ? start.AddHours(1) : TimeOnly.FromTimeSpan(m.EndTime.Value),
+                Sport = m.SportName,
+                Category = string.IsNullOrWhiteSpace(m.Category) ? "Open" : m.Category!,
+                Home = m.HomeHouseName,
+                Away = m.AwayHouseName,
+                Venue = m.Venue ?? "",
+                Type = cat.Contains("Esport", StringComparison.OrdinalIgnoreCase) ? "Esports"
+                     : cat.Contains("Ball", StringComparison.OrdinalIgnoreCase) ? "Court" : "Individual",
+                Label = m.GameNo is null ? m.SportName : $"{m.SportName} · G{m.GameNo}",
+                GameNo = m.GameNo,
+                Status = m.Status,
+                HomeSet = m.HomeHouseId.HasValue,
+                AwaySet = m.AwayHouseId.HasValue,
+                Source = m,
+                Result = res is null ? null
+                       : res.Status == "Confirmed" ? $"{res.HomeScore} – {res.AwayScore}"
+                       : res.Status == "Returned" ? "Returned" : "Awaiting review",
+                ResultClass = res is null ? "" : res.Status == "Confirmed" ? "ok" : res.Status == "Returned" ? "warn" : "pending"
+            };
+        }).ToList();
+    }
+
+    // the game-day sheet: one block per date, in time order
+    private IEnumerable<IGrouping<DateTime, MatchEvent>> GameDays => Filtered
+        .Where(e => e.Source is not null)
+        .OrderBy(e => e.Date).ThenBy(e => e.Start).ThenBy(e => e.GameNo)
+        .GroupBy(e => e.Date);
+
+    // ----- add / edit form -----
+    private string mode = "";                // "", "add", "edit"
+    private int draftMatchId;
+    private int draftSportId;
+    private int? draftGameNo;
+    private DateTime? draftDate = DateTime.Today;
+    private TimeOnly? draftStart = new TimeOnly(13, 0);
+    private TimeOnly? draftEnd;
+    private int draftHomeId;
+    private int draftAwayId;
+    private string draftHomeLabel = "";
+    private string draftAwayLabel = "";
+    private string draftCategory = "Men";
+    private string draftVenue = "";
+    private string draftStatus = "Scheduled";
+    private string? error;
+    private string? notice;
+    private bool saving;
+
+    private void ScheduleMatch()
+    {
+        mode = "add";
+        error = null;
+        draftMatchId = 0;
+        draftSportId = sportList.FirstOrDefault(s => s.Status == "Active")?.SportId ?? 0;
+        draftDate = matches.Count == 0 ? DateTime.Today : matches.Max(m => m.MatchDate).Date;
+        draftStart = new TimeOnly(13, 0);
+        draftEnd = null;
+        draftHomeId = 0;
+        draftAwayId = 0;
+        draftHomeLabel = "";
+        draftAwayLabel = "";
+        draftCategory = "Men";
+        draftVenue = Venues.FirstOrDefault() ?? "";
+        draftStatus = "Scheduled";
+        SuggestGameNo();
+    }
+
+    private void OpenEdit(MatchSchedule m)
+    {
+        mode = "edit";
+        error = null;
+        draftMatchId = m.MatchId;
+        draftSportId = m.SportId;
+        draftGameNo = m.GameNo;
+        draftDate = m.MatchDate.Date;
+        draftStart = TimeOnly.FromTimeSpan(m.StartTime);
+        draftEnd = m.EndTime is null ? null : TimeOnly.FromTimeSpan(m.EndTime.Value);
+        draftHomeId = m.HomeHouseId ?? 0;
+        draftAwayId = m.AwayHouseId ?? 0;
+        draftHomeLabel = m.HomeLabel ?? "";
+        draftAwayLabel = m.AwayLabel ?? "";
+        draftCategory = string.IsNullOrWhiteSpace(m.Category) ? "Open" : m.Category!;
+        draftVenue = m.Venue ?? "";
+        draftStatus = m.Status;
+    }
+
+    private void CloseForm()
+    {
+        mode = "";
+        error = null;
+        saving = false;
+    }
+
+    // the next free game number of the chosen sport (Game 1, 2, 3 ...)
+    private void SuggestGameNo()
+    {
+        if (mode != "add") return;
+        draftGameNo = matches.Where(m => m.SportId == draftSportId)
+                             .Select(m => m.GameNo ?? 0)
+                             .DefaultIfEmpty(0)
+                             .Max() + 1;
+    }
+
+    private async Task SaveMatch()
+    {
+        error = null;
+        if (draftSportId == 0) { error = "Choose a sport."; return; }
+        if (draftDate is null) { error = "Choose the date."; return; }
+        if (draftStart is null) { error = "Choose the start time."; return; }
+
+        var start = draftStart.Value.ToTimeSpan();
+        TimeSpan? end = draftEnd?.ToTimeSpan();
+        if (end is not null && end <= start) { error = "End time must be after the start time."; return; }
+
+        saving = true;
+        try
+        {
+            var model = new MatchSchedule
+            {
+                MatchId = draftMatchId,
+                SportId = draftSportId,
+                GameNo = draftGameNo,
+                MatchDate = draftDate.Value.Date,
+                StartTime = start,
+                EndTime = end,
+                HomeHouseId = draftHomeId == 0 ? null : draftHomeId,
+                AwayHouseId = draftAwayId == 0 ? null : draftAwayId,
+                HomeLabel = draftHomeLabel,
+                AwayLabel = draftAwayLabel,
+                Category = draftCategory,
+                Venue = draftVenue,
+                Status = draftStatus
+            };
+
+            var problem = await ScheduleService.SaveAsync(model);
+            if (problem is not null) { error = problem; return; }
+
+            var label = model.GameNo is null ? "Game" : $"Game {model.GameNo}";
+            var added = mode == "add";
+            CloseForm();
+            await LoadSchedule();
+            _ = Notify(added ? $"{label} added to the schedule." : $"{label} updated.");
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteMatch(MatchSchedule m)
+    {
+        var what = m.GameNo is null ? "this game" : $"Game {m.GameNo}";
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {what}? A result already sent for it will be deleted too.")) return;
+
+        await ScheduleService.DeleteAsync(m.MatchId);
+        await LoadSchedule();
+        _ = Notify($"{what[0].ToString().ToUpper()}{what.Substring(1)} deleted.");
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        StateHasChanged();
+        await Task.Delay(3000);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
+
+    // ----- calendar state + filters -----
+    private DateTime Today => DateTime.Today;
+    private DateTime Cursor = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime WeekAnchor = DateTime.Today;
+    private string View = "Game day";
+
+    private string SportFilter { get; set; } = "";
+    private string VenueFilter { get; set; } = "";
+
+    private IEnumerable<string> Sports => AllEvents.Select(e => e.Sport).Distinct().OrderBy(s => s);
+    private IEnumerable<string> Venues => AllEvents.Select(e => e.Venue).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().OrderBy(v => v);
+
+    private IEnumerable<MatchEvent> Filtered => AllEvents
+        .Where(e => string.IsNullOrEmpty(SportFilter) || e.Sport == SportFilter)
+        .Where(e => string.IsNullOrEmpty(VenueFilter) || e.Venue == VenueFilter);
+
+    private IEnumerable<MatchEvent> EventsOn(DateTime day) =>
+        Filtered.Where(e => e.Date.Date == day.Date).OrderBy(e => e.Start);
+
+    private List<MatchEvent> Upcoming => Filtered
+        .Where(e => e.Date.Date >= Today)
+        .OrderBy(e => e.Date).ThenBy(e => e.Start)
+        .Take(3).ToList();
+
+    private IEnumerable<MatchEvent> ListEvents => View == "List"
+        ? Filtered.Where(e => e.Date.Year == Cursor.Year && e.Date.Month == Cursor.Month)
+                  .OrderBy(e => e.Date).ThenBy(e => e.Start)
+        : Enumerable.Empty<MatchEvent>();
+
+    private static DateTime StartOfWeek(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+
+    private IEnumerable<DateTime> WeekDays =>
+        Enumerable.Range(0, 7).Select(i => StartOfWeek(WeekAnchor).AddDays(i));
+
+    private IEnumerable<DateTime> MonthDays
+    {
+        get
+        {
+            var first = new DateTime(Cursor.Year, Cursor.Month, 1);
+            var lead = ((int)first.DayOfWeek + 6) % 7;
+            var rows = (int)Math.Ceiling((lead + DateTime.DaysInMonth(Cursor.Year, Cursor.Month)) / 7.0);
+            var start = first.AddDays(-lead);
+            return Enumerable.Range(0, rows * 7).Select(i => start.AddDays(i));
+        }
+    }
+
+    private string Title => View == "Game day" ? "Game day sheet" : View == "Week"
+        ? $"{StartOfWeek(WeekAnchor):MMM d} – {StartOfWeek(WeekAnchor).AddDays(6):MMM d, yyyy}"
+        : Cursor.ToString("MMMM yyyy");
+
+    private static string TypeClass(string type) => type switch
+    {
+        "Court" => "t-court",
+        "Esports" => "t-esports",
+        "Individual" => "t-individual",
+        "Special" => "t-special",
+        _ => "t-court"
+    };
+
+    private void Prev()
+    {
+        if (View == "Week") { WeekAnchor = WeekAnchor.AddDays(-7); Cursor = new(WeekAnchor.Year, WeekAnchor.Month, 1); }
+        else Cursor = Cursor.AddMonths(-1);
+    }
+
+    private void Next()
+    {
+        if (View == "Week") { WeekAnchor = WeekAnchor.AddDays(7); Cursor = new(WeekAnchor.Year, WeekAnchor.Month, 1); }
+        else Cursor = Cursor.AddMonths(1);
+    }
+
+    private void GoToday()
+    {
+        WeekAnchor = Today;
+        Cursor = new(Today.Year, Today.Month, 1);
+    }
+}
 }

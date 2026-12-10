@@ -1,0 +1,324 @@
+/* Coordinator Match Schedules page only (scoped to the matching .razor file). */
+
+.rg {
+    color: #1d1d3b;
+}
+
+.rg-title {
+    margin: 0;
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.rg-sub {
+    margin: 8px 0 18px;
+    font-size: 14px;
+    color: #6b6c88;
+}
+
+.rg-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    background: #f2effe;
+    border: 1px solid #e4defa;
+    border-radius: 10px;
+    font-size: 12px;
+    color: #7c5cf0;
+}
+
+.rg-preview {
+    color: #6b6c88;
+    font-size: 11px;
+}
+
+.rg-card {
+    background: #fff;
+    border: 1px solid #e6e4f3;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(21,23,58,.06), 0 4px 14px rgba(21,23,58,.04);
+}
+
+.rg-btn {
+    padding: 9px 18px;
+    border: 1px solid #7c5cf0;
+    border-radius: 8px;
+    background: #7c5cf0;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+    .rg-btn:hover {
+        opacity: .9;
+    }
+
+a.rg-btn {
+    display: inline-block;
+    text-decoration: none;
+}
+
+    a.rg-btn.small {
+        padding: 7px 14px;
+    }
+
+/* ---- game-day sheet (same look as the Admin page) ---- */
+.cs-filters {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 16px;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid #e6e4f3;
+    border-radius: 10px;
+}
+
+.cs-chip {
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #6b6c88;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+    .cs-chip:hover {
+        background: #f6f5fd;
+    }
+
+    .cs-chip.on {
+        background: #7c5cf0;
+        color: #fff;
+    }
+
+    .cs-chip:focus-visible {
+        outline: 2px solid #cfc6fb;
+    }
+
+.cs-panel {
+    padding: 22px 24px;
+}
+
+.cs-title {
+    margin: 0 0 16px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.cs-empty {
+    padding: 28px;
+    text-align: center;
+    color: #6b6c88;
+}
+
+    .cs-empty strong {
+        color: #1d1d3b;
+    }
+
+    .cs-empty p {
+        margin: 6px 0 0;
+        font-size: 13px;
+    }
+
+.cs-day {
+    margin-bottom: 18px;
+}
+
+.cs-date {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-radius: 10px 10px 0 0;
+    background: linear-gradient(90deg, #4a32ae, #7c5cf0);
+    color: #fff;
+    font-size: 14px;
+}
+
+    .cs-date span {
+        font-size: 11px;
+        opacity: .85;
+    }
+
+.cs-table {
+    border: 1px solid #e6e4f3;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+}
+
+.cs-row {
+    display: grid;
+    grid-template-columns: 90px 140px minmax(0, 1.6fr) 90px minmax(0, 1fr) minmax(150px, auto);
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-top: 1px solid #efedf8;
+    font-size: 12px;
+}
+
+    .cs-row:first-child {
+        border-top: 0;
+    }
+
+    .cs-row.mine {
+        background: #f7f4ff;
+        box-shadow: inset 3px 0 0 #7c5cf0;
+    }
+
+.cs-head {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background: #f6f5fd;
+    color: #6b6c88;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cs-time {
+    font-weight: 600;
+}
+
+.cs-game {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+    .cs-game b {
+        color: #5b3fd0;
+        font-weight: 600;
+    }
+
+    .cs-game small {
+        font-size: 10.5px;
+        color: #6b6c88;
+    }
+
+.cs-teams {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+    .cs-teams em {
+        font-style: normal;
+        font-weight: 600;
+    }
+
+        .cs-teams em.me {
+            color: #7c5cf0;
+        }
+
+    .cs-teams i {
+        font-style: normal;
+        font-size: 10.5px;
+        color: #6b6c88;
+    }
+
+.cs-cat {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: #ece9fd;
+    color: #5b3fd0;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cs-state {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cs-score {
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.cs-badge {
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+    .cs-badge.ok {
+        background: #e3f5ec;
+        color: #16865b;
+    }
+
+    .cs-badge.pending {
+        background: #fff1d6;
+        color: #a86a0a;
+    }
+
+    .cs-badge.warn {
+        background: #fde4e6;
+        color: #b3261e;
+    }
+
+.cs-legend {
+    display: flex;
+    gap: 18px;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #6b6c88;
+}
+
+.mine-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border-radius: 2px;
+    background: #7c5cf0;
+}
+
+@media (max-width: 800px) {
+    .cs-head {
+        display: none;
+    }
+
+    .cs-row {
+        grid-template-columns: 1fr 1fr;
+        row-gap: 8px;
+    }
+
+        .cs-row > span::before {
+            content: attr(data-label);
+            display: block;
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: #6b6c88;
+        }
+
+        .cs-row > .cs-state::before {
+            display: none;
+        }
+
+        .cs-row > .cs-state {
+            grid-column: 1 / -1;
+            justify-content: flex-start;
+        }
+}
