@@ -1,0 +1,24 @@
+@using SportsUp.Services
+@inject AppSession Session
+@inject NavigationManager Nav
+
+<div class="st-user">
+    <div class="st-avatar-sm">@Session.Initials</div>
+    <div class="st-user-text">
+        <strong>@Session.FullName</strong>
+        <small>Student</small>
+    </div>
+    <button type="button" class="st-logout" title="Sign out" aria-label="Sign out" @onclick="SignOutAsync">
+        <Icon Name="logout" />
+    </button>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync() => await Session.InitAsync();
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        Nav.NavigateTo("/login", forceLoad: true);
+    }
+}

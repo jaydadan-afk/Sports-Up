@@ -1,5 +1,200 @@
-﻿<h3>MatchSchedules</h3>
+@page "/student/schedule"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@layout SportsUp.Components.Layout.StudentLayout
+@inherits SportsUp.Components.Pages.StudentDash.StudentPageBase
+@using SportsUp.DTOs
+@using SportsUp.Components.StudentUI
+
+<PageTitle>Match Schedules | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="Match schedules" Subtitle="View the official match schedules for all sports." />
+
+    <StudentState Loading="@Loading" Error="@Error">
+
+        <section class="st-stats">
+            <div class="st-stat"><strong class="purple">@schedules.Count</strong><span>Upcoming matches</span></div>
+            <div class="st-stat"><strong class="green">@MonthMatches</strong><span>In @viewMonth.ToString("MMMM", Inv)</span></div>
+            <div class="st-stat"><strong class="amber">@schedules.Count(IsMine)</strong><span>Your house (@myHouse)</span></div>
+            <div class="st-stat">
+                <strong class="purple st-stat-date">@(schedules.Count == 0 ? "—" : StudentFormat.Date(schedules[0].ScheduledAt))</strong>
+                <span>Next match</span>
+            </div>
+        </section>
+
+        <div class="st-card">
+
+            <div class="st-toolbar">
+                <div class="st-cal-nav">
+                    <button type="button" class="st-icon-btn st-prev" title="Previous month" aria-label="Previous month" @onclick="() => ChangeMonth(-1)"><Icon Name="chevron" Size="16" /></button>
+                    <h2 class="st-cal-title">@viewMonth.ToString("MMMM yyyy", Inv)</h2>
+                    <button type="button" class="st-icon-btn" title="Next month" aria-label="Next month" @onclick="() => ChangeMonth(1)"><Icon Name="chevron" Size="16" /></button>
+                    <button type="button" class="st-btn outline sm" @onclick="GoToday">Today</button>
+                </div>
+                <div class="st-filters">
+                    <select class="st-select" aria-label="Filter by sport" @bind="sportId" @bind:after="ReloadAsync">
+                        <option value="0">All sports</option>
+                        @foreach (var s in options.Sports)
+                        {
+                            <option value="@s.Id">@s.Name</option>
+                        }
+                    </select>
+                    <select class="st-select" aria-label="Filter by house" @bind="houseId" @bind:after="ReloadAsync">
+                        <option value="0">All houses</option>
+                        @foreach (var h in houses)
+                        {
+                            <option value="@h.Id">@h.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="st-cal-scroll">
+                <div class="st-cal" role="grid" aria-label="Match calendar for @viewMonth.ToString("MMMM yyyy", Inv)">
+                    @foreach (var d in DayNames)
+                    {
+                        <div class="st-cal-dow" role="columnheader">@d</div>
+                    }
+
+                    @foreach (var day in GridDays())
+                    {
+                        var matches = MatchesOn(day);
+                        var outside = day.Month != viewMonth.Month;
+                        var isToday = day.Date == DateTime.Today;
+                        var isSel = selectedDate == day.Date;
+                        <div class="st-cal-day @(outside ? "out" : "") @(isToday ? "today" : "") @(isSel ? "sel" : "")"
+                             role="gridcell" tabindex="0"
+                             @onclick="() => SelectDay(day)"
+                             @onkeydown="@(e => { if (e.Key is "Enter" or " ") SelectDay(day); })">
+                            <span class="st-cal-num">@day.Day</span>
+                            @foreach (var m in matches.Take(2))
+                            {
+                                <div class="st-cal-chip @(IsMine(m) ? "mine" : "")" style="--c:@m.HomeColor" title="@m.Sport - @m.Matchup">
+                                    <b>@StudentFormat.Time(m.ScheduledAt)</b> @m.Sport
+                                </div>
+                            }
+                            @if (matches.Count > 2)
+                            {
+                                <span class="st-cal-more">+@(matches.Count - 2) more</span>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (selectedDate is DateTime sel)
+            {
+                var list = MatchesOn(sel);
+                <div class="st-cal-detail">
+                    <h3>@sel.ToString("dddd, MMMM d, yyyy", Inv)</h3>
+                    @if (list.Count == 0)
+                    {
+                        <p class="st-muted">No matches scheduled on this day.</p>
+                    }
+                    else
+                    {
+                        <div class="st-table-wrap">
+                            <table class="st-table">
+                                <thead>
+                                    <tr><th>Time</th><th>Sport</th><th>Category</th><th>Matchup</th><th>Venue</th><th>Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in list)
+                                    {
+                                        <tr class="@(IsMine(m) ? "mine" : "")">
+                                            <td><strong>@StudentFormat.Time(m.ScheduledAt)</strong></td>
+                                            <td><strong>@m.Sport</strong>@if (!string.IsNullOrWhiteSpace(m.Round)){
+                                                <span class="st-sub">@m.Round</span>
+                                            }
+                                        </td>
+                                        <td>@m.Category</td>
+                                        <td>@m.Matchup</td>
+                                        <td>@m.Venue</td>
+                                        <td><StatusBadge Status="@m.Status" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <p class="st-note">All times are local. Check announcements for schedule updates. Matches of your house (@myHouse) are highlighted. Select a day to see its matches.</p>
+
+</StudentState>
+
+</div>
 
 @code {
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+    private static readonly string[] DayNames = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
 
+    private List<MatchScheduleItemDTO> schedules = new();
+    private List<HouseOptionDTO> houses = new();
+    private RegistrationOptionsDTO options = new();
+    private int sportId, houseId;
+    private string myHouse = string.Empty;
+    private DateTime viewMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime? selectedDate;
+    private bool monthChosen;
+
+    private int MonthMatches => schedules.Count(m => m.ScheduledAt.Year == viewMonth.Year && m.ScheduledAt.Month == viewMonth.Month);
+
+    protected override async Task LoadAsync()
+    {
+        options = await Portal.GetRegistrationOptionsAsync();
+        houses = await Portal.GetHousesAsync();
+        myHouse = (await Portal.GetProfileAsync(StudentId))?.House ?? string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        schedules = await Portal.GetSchedulesAsync(sportId == 0 ? null : sportId, houseId == 0 ? null : houseId);
+
+        // First load: jump to the month of the next match if this month is empty.
+        if (!monthChosen)
+        {
+            monthChosen = true;
+            if (MonthMatches == 0 && schedules.Count > 0)
+                viewMonth = new DateTime(schedules[0].ScheduledAt.Year, schedules[0].ScheduledAt.Month, 1);
+        }
+    }
+
+    private bool IsMine(MatchScheduleItemDTO m) =>
+        !string.IsNullOrEmpty(myHouse) && (m.HomeHouse == myHouse || m.AwayHouse == myHouse);
+
+    private List<MatchScheduleItemDTO> MatchesOn(DateTime day) =>
+        schedules.Where(m => m.ScheduledAt.Date == day.Date).OrderBy(m => m.ScheduledAt).ToList();
+
+    private IEnumerable<DateTime> GridDays()
+    {
+        var start = viewMonth.AddDays(-(int)viewMonth.DayOfWeek);
+        var daysInMonth = DateTime.DaysInMonth(viewMonth.Year, viewMonth.Month);
+        var weeks = (int)Math.Ceiling(((int)viewMonth.DayOfWeek + daysInMonth) / 7.0);
+        for (var i = 0; i < weeks * 7; i++)
+            yield return start.AddDays(i);
+    }
+
+    private void ChangeMonth(int delta)
+    {
+        viewMonth = viewMonth.AddMonths(delta);
+        selectedDate = null;
+    }
+
+    private void GoToday()
+    {
+        viewMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        selectedDate = DateTime.Today;
+    }
+
+    private void SelectDay(DateTime day)
+    {
+        selectedDate = selectedDate == day.Date ? null : day.Date;
+        if (day.Month != viewMonth.Month)
+            viewMonth = new DateTime(day.Year, day.Month, 1);
+    }
 }

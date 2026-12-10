@@ -1,5 +1,87 @@
-﻿<h3>ResultsStandings</h3>
+@page "/student/results"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Results &amp; Standings | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="Results &amp; standings" Subtitle="Stay informed with the latest match results." />
+
+    <StudentState Loading="@Loading" Error="@Error">
+        <div class="st-tabs" role="tablist">
+            <button type="button" role="tab" class="st-tab @(tab == "results" ? "active" : "")" @onclick='() => tab = "results"'>Match results</button>
+            <button type="button" role="tab" class="st-tab @(tab == "standings" ? "active" : "")" @onclick='() => tab = "standings"'>House standings</button>
+        </div>
+
+        @if (tab == "results")
+        {
+            foreach (var r in results)
+            {
+                <article class="st-result">
+                    <div class="st-result-head">
+                        <span class="st-inline"><Icon Name="@StudentFormat.SportIcon(r.Sport)" Size="16" /><strong>@r.SportLabel</strong></span>
+                        <StatusBadge Status="@r.Status" />
+                    </div>
+                    <div class="st-result-body">
+                        <div class="st-team-name home">@r.HomeHouse</div>
+                        <div class="st-scorebox">
+                            <span class="@(r.HomeScore > r.AwayScore ? "win" : "")">@r.HomeScore</span>
+                            <i>–</i>
+                            <span class="@(r.AwayScore > r.HomeScore ? "win" : "")">@r.AwayScore</span>
+                        </div>
+                        <div class="st-team-name">@r.AwayHouse</div>
+                    </div>
+                </article>
+            }
+            if (results.Count == 0)
+            {
+                <div class="st-card"><p class="st-empty">No results have been posted yet.</p></div>
+            }
+        }
+        else
+        {
+            <div class="st-card">
+                <div class="st-table-wrap">
+                    <table class="st-table">
+                        <thead><tr><th>Rank</th><th>House</th><th>Gold</th><th>Silver</th><th>Bronze</th><th>Points</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < standings.Count; i++)
+                            {
+                                var s = standings[i];
+                                <tr class="@(s.House == myHouse ? "mine" : "")">
+                                    <td><strong>@StudentFormat.Ordinal(i + 1)</strong></td>
+                                    <td>
+                                        <span class="st-inline">
+                                            <HouseCrest Name="@s.House" Color="@s.Color" Size="sm" />
+                                            <strong>@s.House</strong>
+                                            @if (s.House == myHouse) { <span class="st-badge info">Your house</span> }
+                                        </span>
+                                    </td>
+                                    <td>@s.Gold</td>
+                                    <td>@s.Silver</td>
+                                    <td>@s.Bronze</td>
+                                    <td><strong>@s.Points</strong></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </StudentState>
+
+</div>
 
 @code {
+    private string tab = "results";
+    private List<MatchResultItemDTO> results = new();
+    private List<HouseStandingDTO> standings = new();
+    private string myHouse = string.Empty;
 
+    protected override async Task LoadAsync()
+    {
+        results = await Portal.GetResultsAsync();
+        standings = await Portal.GetStandingsAsync();
+        myHouse = (await Portal.GetProfileAsync(StudentId))?.House ?? string.Empty;
+    }
 }

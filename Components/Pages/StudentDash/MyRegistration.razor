@@ -1,5 +1,247 @@
-﻿<h3>MyRegistration</h3>
+@page "/student/registration"
+@using SportsUp.Services.Implementations
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>My Registration | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="My registration" Subtitle="View and manage your sport registrations.">
+        <button type="button" class="st-btn" @onclick="OpenBlankForm"><Icon Name="plus" Size="16" /> Register for a sport</button>
+    </StudentHeader>
+
+    @if (notice is not null)
+    {
+        <div class="st-alert @(noticeOk ? "ok" : "err")" role="status">@notice</div>
+    }
+
+    <StudentState Loading="@Loading" Error="@Error">
+
+        <section class="st-stats">
+            <div class="st-stat"><strong class="purple">@regs.Count</strong><span>Total registrations</span></div>
+            <div class="st-stat"><strong class="green">@regs.Count(r => r.Status == "Approved")</strong><span>Approved</span></div>
+            <div class="st-stat"><strong class="amber">@regs.Count(r => r.Status == "Pending")</strong><span>Pending</span></div>
+            <div class="st-stat"><strong class="red">@regs.Count(r => r.Status == "Rejected")</strong><span>Rejected</span></div>
+        </section>
+
+        <div class="st-card">
+            @if (regs.Count == 0)
+            {
+                <p class="st-empty">You have not registered for any sport yet.</p>
+            }
+            else
+            {
+                <div class="st-table-wrap">
+                    <table class="st-table">
+                        <thead>
+                            <tr><th>#</th><th>Sport</th><th>Category</th><th>Team / house</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < regs.Count; i++)
+                            {
+                                var r = regs[i];
+                                <tr>
+                                    <td>@(i + 1)</td>
+                                    <td><strong>@r.Sport</strong></td>
+                                    <td>@r.Category</td>
+                                    <td>@(r.Status == "Rejected" ? "—" : r.House)</td>
+                                    <td><StatusBadge Status="@r.Status" /></td>
+                                    <td>
+                                        <button type="button" class="st-icon-btn" title="View details" aria-label="View details"
+                                                @onclick="() => ToggleDetails(r.Id)">
+                                            <Icon Name="eye" Size="16" />
+                                        </button>
+                                    </td>
+                                </tr>
+                                @if (detailsId == r.Id)
+                                {
+                                    <tr class="st-detail">
+                                        <td></td>
+                                        <td colspan="5">
+                                            <p><strong>Type:</strong> @(r.IsEsport ? "eSport" : "Sport"), @r.SportType</p>
+                                            <p><strong>Registered on:</strong> @StudentFormat.Date(r.CreatedAt)</p>
+                                            <p><strong>Remarks:</strong> @(string.IsNullOrWhiteSpace(r.Remarks) ? "None" : r.Remarks)</p>
+                                            @if (r.Status == "Pending")
+                                            {
+                                                <p style="margin-top:10px">
+                                                    <button type="button" class="st-btn danger sm" @onclick="() => CancelAsync(r.Id)">Cancel registration</button>
+                                                </p>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <p class="st-note">Registration status is reviewed by the intramurals administrator.</p>
+
+    </StudentState>
+
+</div>
+
+@if (showForm)
+{
+    <div class="st-page">
+        <div class="st-modal-bg" @onclick="CloseForm">
+            <div class="st-modal" role="dialog" aria-modal="true" aria-labelledby="regTitle" @onclick:stopPropagation="true">
+
+                <div class="st-modal-head">
+                    <span class="st-modal-ico"><Icon Name="clipboard" Size="20" /></span>
+                    <div>
+                        <h3 id="regTitle">Register for a sport</h3>
+                        <p>Choose a sport and category. Your house is assigned automatically.</p>
+                    </div>
+                    <button type="button" class="st-modal-x" title="Close" aria-label="Close" @onclick="CloseForm"><Icon Name="x" Size="18" /></button>
+                </div>
+
+                @if (formError is not null)
+                {
+                    <div class="st-alert err" role="alert">@formError</div>
+                }
+
+                <div class="st-field">
+                    <label for="regSport">Sport</label>
+                    <select id="regSport" class="st-select" @bind="selSport">
+                        <option value="0">Select a sport</option>
+                        <optgroup label="Sports">
+                            @foreach (var s in options.Sports.Where(s => !s.IsEsport))
+                            {
+                                <option value="@s.Id">@s.Name (@s.Type)</option>
+                            }
+                        </optgroup>
+                        <optgroup label="eSports">
+                            @foreach (var s in options.Sports.Where(s => s.IsEsport))
+                            {
+                                <option value="@s.Id">@s.Name (@s.Type)</option>
+                            }
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="st-field">
+                    <label for="regCat">Category</label>
+                    <select id="regCat" class="st-select" @bind="selCat">
+                        <option value="0">Select a category</option>
+                        @foreach (var c in RegistrationCategories)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                </div>
+
+                @if (!HasGender)
+                {
+                    <p class="st-modal-note warn">Your gender is not set. <a href="/student/profile">Set it in My Profile</a> to see the categories you can join.</p>
+                }
+                else
+                {
+                    <p class="st-modal-note">As a @gender.ToLowerInvariant() student you can join @(string.Join(" or ", StudentPortalService.CategoriesForGender(gender))).</p>
+                }
+                <p class="st-modal-note">Registration status is reviewed by the intramurals administrator.</p>
+
+                <div class="st-actions">
+                    <button type="button" class="st-btn outline" @onclick="CloseForm">Cancel</button>
+                    <button type="button" class="st-btn" disabled="@(saving || !HasGender)" @onclick="SubmitAsync">@(saving ? "Submitting..." : "Submit")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @code {
+    [Parameter, SupplyParameterFromQuery(Name = "sport")] public int? PrefillSport { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "new")] public bool? OpenNew { get; set; }
 
+    private List<RegistrationItemDTO> regs = new();
+    private RegistrationOptionsDTO options = new();
+    private bool showForm, saving, noticeOk;
+    private int selSport, selCat;
+    private int? detailsId;
+    private string? formError, notice;
+
+    private string? gender;
+
+    // Men: Men's + Mixed. Women: Women's + Mixed. No gender set: nothing to choose yet.
+    private IEnumerable<CategoryOptionDTO> RegistrationCategories
+    {
+        get
+        {
+            var allowed = StudentPortalService.CategoriesForGender(gender);
+            return options.Categories.Where(c => allowed.Contains(c.Name));
+        }
+    }
+
+    private bool HasGender => !string.IsNullOrWhiteSpace(gender);
+
+    protected override async Task LoadAsync()
+    {
+        regs = await Portal.GetRegistrationsAsync(StudentId);
+        options = await Portal.GetRegistrationOptionsAsync();
+        gender = (await Portal.GetProfileAsync(StudentId))?.Gender;
+
+        if (PrefillSport is int sportId)
+        {
+            selSport = sportId;
+            showForm = true;
+        }
+        else if (OpenNew == true)
+        {
+            showForm = true;
+        }
+    }
+
+    private void OpenBlankForm()
+    {
+        selSport = 0;
+        selCat = 0;
+        formError = null;
+        showForm = true;
+    }
+
+    private void CloseForm() => showForm = false;
+
+    private void ToggleDetails(int id) => detailsId = detailsId == id ? null : id;
+
+    private async Task SubmitAsync()
+    {
+        if (!HasGender)
+        {
+            formError = "Set your gender in My Profile before registering for a sport.";
+            return;
+        }
+
+        if (selSport == 0 || selCat == 0)
+        {
+            formError = "Select a sport and a category.";
+            return;
+        }
+
+        saving = true;
+        var result = await Portal.RegisterAsync(StudentId, new CreateRegistrationDTO { SportId = selSport, CategoryId = selCat });
+        saving = false;
+
+        if (!result.Success)
+        {
+            formError = result.Message;
+            return;
+        }
+
+        showForm = false;
+        notice = result.Message;
+        noticeOk = true;
+        regs = await Portal.GetRegistrationsAsync(StudentId);
+    }
+
+    private async Task CancelAsync(int id)
+    {
+        var result = await Portal.CancelRegistrationAsync(StudentId, id);
+        notice = result.Message;
+        noticeOk = result.Success;
+        detailsId = null;
+        regs = await Portal.GetRegistrationsAsync(StudentId);
+    }
 }

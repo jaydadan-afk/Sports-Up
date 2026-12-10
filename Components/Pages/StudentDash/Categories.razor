@@ -1,0 +1,54 @@
+@page "/student/sports"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Sports &amp; eSports | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="Sports &amp; eSports" Subtitle="Browse everything you can join this year.">
+        <a class="st-btn outline" href="/student/registration">My Registration</a>
+    </StudentHeader>
+
+    <StudentState Loading="@Loading" Error="@Error">
+        <div class="st-tabs">
+            @foreach (var f in Filters)
+            {
+                <button type="button" class="st-tab @(filter == f ? "active" : "")" @onclick="() => filter = f">@f</button>
+            }
+        </div>
+
+        <div class="st-grid">
+            @foreach (var s in Visible)
+            {
+                <article class="st-card st-sport-card">
+                    <div class="st-inline">
+                        <span class="st-sport-ico">@StudentFormat.SportEmoji(s.Name)</span>
+                        <div>
+                            <h3>@s.Name</h3>
+                            <span class="st-badge @(s.IsEsport ? "info" : "ok")">@(s.IsEsport ? "eSport" : "Sport")</span>
+                        </div>
+                    </div>
+                    <p class="st-muted">@s.Type event</p>
+                    <p class="st-muted">Categories: @string.Join(", ", ShownCategories.Select(c => c.Name))</p>
+                    <a class="st-btn sm" href="/student/registration?sport=@s.Id">Register</a>
+                </article>
+            }
+        </div>
+    </StudentState>
+
+</div>
+
+@code {
+    private static readonly string[] Filters = ["All", "Sports", "eSports"];
+    private string filter = "All";
+    private RegistrationOptionsDTO options = new();
+
+    // Only these categories are offered to students.
+    private static readonly string[] AllowedCategories = ["Men's", "Women's", "Mixed"];
+    private IEnumerable<CategoryOptionDTO> ShownCategories => options.Categories.Where(c => AllowedCategories.Contains(c.Name));
+
+    private IEnumerable<SportOptionDTO> Visible => options.Sports.Where(s =>
+        filter == "All" || (filter == "eSports" ? s.IsEsport : !s.IsEsport));
+
+    protected override async Task LoadAsync() => options = await Portal.GetRegistrationOptionsAsync();
+}

@@ -1,0 +1,18 @@
+@* Shows initials on the house colour. To use a real crest, save a PNG named after the house in
+   wwwroot/images/houses/ (e.g. red-phoenix.png). If the file is missing, the initials stay. *@
+<span class="st-crest @Size" style="--c:@SafeColor" title="@Name">@Initials<img src="images/houses/@(Slug).png" alt="" onerror="this.remove()" /></span>
+
+@code {
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public string Color { get; set; } = "#7A3DE0";
+    [Parameter] public string Size { get; set; } = string.Empty;     // "", "sm" or "lg"
+
+    private string SafeColor =>
+        System.Text.RegularExpressions.Regex.IsMatch(Color ?? "", "^#[0-9A-Fa-f]{3,8}$") ? Color! : "#7A3DE0";
+
+    private string Initials =>
+        string.Concat((Name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+
+    private string Slug =>
+        System.Text.RegularExpressions.Regex.Replace((Name ?? "").Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+}

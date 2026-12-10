@@ -1,5 +1,36 @@
-﻿<h3>Announcements</h3>
+@page "/student/announcements"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Announcements | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="Announcements" Subtitle="Stay informed with the latest updates." />
+
+    <StudentState Loading="@Loading" Error="@Error">
+        <h2 class="st-section-title">Latest updates</h2>
+
+        @foreach (var a in items)
+        {
+            <article class="st-ann">
+                <span class="st-ann-ico"><Icon Name="megaphone" Size="20" /></span>
+                <div>
+                    <h3>@a.Title</h3>
+                    <time>@StudentFormat.Date(a.PublishedAt)</time>
+                    <p>@a.Content</p>
+                </div>
+            </article>
+        }
+        @if (items.Count == 0)
+        {
+            <div class="st-card"><p class="st-empty">No announcements yet.</p></div>
+        }
+    </StudentState>
+
+</div>
 
 @code {
+    private List<AnnouncementItemDTO> items = new();
 
+    protected override async Task LoadAsync() => items = await Portal.GetAnnouncementsAsync();
 }

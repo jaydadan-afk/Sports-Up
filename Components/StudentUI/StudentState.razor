@@ -1,0 +1,18 @@
+@if (Loading)
+{
+    <p class="st-muted" role="status">Loading...</p>
+}
+else if (!string.IsNullOrEmpty(Error))
+{
+    <div class="st-alert err" role="alert">@Error</div>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

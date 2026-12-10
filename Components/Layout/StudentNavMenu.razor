@@ -1,0 +1,33 @@
+@using SportsUp.Components.StudentUI
+
+<nav class="st-sidebar" aria-label="Student menu">
+
+    <div class="st-brand">
+        <span class="st-logo"><Icon Name="trophy" Size="20" /></span>
+        <div>
+            <strong>SPORTS-UP</strong>
+            <small>INTRAMURALS PORTAL</small>
+        </div>
+    </div>
+
+    <div class="st-nav-label">Student workspace</div>
+    <div class="st-nav-list">
+        <NavLink href="/student/dashboard" class="st-navlink"><Icon Name="grid" /> Dashboard</NavLink>
+        <NavLink href="/student/profile" class="st-navlink"><Icon Name="user" /> My Profile</NavLink>
+        <NavLink href="/student/sports" class="st-navlink"><Icon Name="ball" /> Sports &amp; Activities</NavLink>
+        <NavLink href="/student/registration" class="st-navlink"><Icon Name="clipboard" /> My Registrations</NavLink>
+        <NavLink href="/student/schedule" class="st-navlink"><Icon Name="calendar" /> Schedules</NavLink>
+        <NavLink href="/student/results" class="st-navlink"><Icon Name="award" /> Results &amp; Standings</NavLink>
+        <NavLink href="/student/announcements" class="st-navlink"><Icon Name="megaphone" /> Announcements</NavLink>
+    </div>
+
+    <div class="st-help">
+        <Icon Name="help" Size="18" />
+        <strong>Ready to play?</strong>
+        <p>Find schedules, track results, and support your house.</p>
+        <a href="/student/sports">Student guide <Icon Name="arrow" Size="13" /></a>
+    </div>
+
+    <StudentUserBadge @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+
+</nav>

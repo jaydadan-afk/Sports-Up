@@ -1,5 +1,80 @@
-﻿<h3>MyTeam</h3>
+@page "/student/team"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>My Team | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="My team" Subtitle="View your team details and members.">
+        @if (teams.Count > 1)
+        {
+            <select class="st-select" aria-label="Choose team" @bind="selectedTeamId">
+                @foreach (var t in teams)
+                {
+                    <option value="@t.TeamId">@t.SportLabel</option>
+                }
+            </select>
+        }
+    </StudentHeader>
+
+    <StudentState Loading="@Loading" Error="@Error">
+        @if (Current is null)
+        {
+            <div class="st-card"><p class="st-empty">You are not on a team yet. Your team appears here once your registration is approved.</p></div>
+        }
+        else
+        {
+            <section class="st-split">
+                <div class="st-card">
+                    <div class="st-team-line">
+                        <HouseCrest Name="@Current.House" Color="@Current.HouseColor" Size="lg" />
+                        <div>
+                            <h4>@Current.House</h4>
+                            <p>House</p>
+                        </div>
+                    </div>
+                    <div class="st-facts">
+                        <div><small>Team sport</small><strong>@Current.SportLabel</strong></div>
+                        <div><small>Team captain</small><strong>@(Current.CaptainName ?? "Not assigned")</strong></div>
+                        <div><small>Members</small><strong>@Current.MemberCount players</strong></div>
+                    </div>
+                </div>
+
+                <div class="st-card">
+                    <h3>Team members</h3>
+                    <div class="st-table-wrap">
+                        <table class="st-table">
+                            <thead><tr><th>#</th><th>Name</th><th>Role</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < Current.Members.Count; i++)
+                                {
+                                    var m = Current.Members[i];
+                                    <tr>
+                                        <td>@(i + 1)</td>
+                                        <td>@m.Name @if (m.Name == Session.FullName) { <span class="st-badge info">You</span> }</td>
+                                        <td><span class="st-badge @(m.Role == "Captain" ? "captain" : "muted")">@m.Role</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="st-note">Showing @Current.Members.Count of @Current.MemberCount players</p>
+                </div>
+            </section>
+        }
+    </StudentState>
+
+</div>
 
 @code {
+    private List<StudentTeamDTO> teams = new();
+    private int selectedTeamId;
 
+    private StudentTeamDTO? Current => teams.FirstOrDefault(t => t.TeamId == selectedTeamId) ?? teams.FirstOrDefault();
+
+    protected override async Task LoadAsync()
+    {
+        teams = await Portal.GetTeamsAsync(StudentId);
+        selectedTeamId = teams.FirstOrDefault()?.TeamId ?? 0;
+    }
 }

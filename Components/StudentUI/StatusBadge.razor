@@ -1,0 +1,14 @@
+<span class="st-badge @Css">@Status</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
+
+    private string Css => Status switch
+    {
+        "Approved" or "Completed" or "Published" => "ok",
+        "Pending" => "warn",
+        "Rejected" => "bad",
+        "Upcoming" => "info",
+        _ => "muted"
+    };
+}

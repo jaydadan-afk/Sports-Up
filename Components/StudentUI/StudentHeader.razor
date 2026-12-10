@@ -1,0 +1,22 @@
+<header class="st-head">
+    <div>
+        <span class="st-eyebrow">Intramurals @DateTime.Now.Year</span>
+        <h1>@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p>@Subtitle</p>
+        }
+    </div>
+    <div class="st-head-actions">
+        <a class="st-bell" href="/student/announcements" title="Announcements" aria-label="Announcements">
+            <Icon Name="bell" />
+        </a>
+        @ChildContent
+    </div>
+</header>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,14 +1,20 @@
-﻿
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 
 <div class="page-layout">
 
     <aside class="sidebar">
-        <NavMenu />
+        <StudentNavMenu />
     </aside>
 
     <main class="main-content">
-        @Body
+        <div class="main-body">
+            @Body
+        </div>
+
+        <footer class="st-foot">
+            <span>SPORTS-UP / CvSU Intramurals @DateTime.Now.Year</span>
+            <span>One campus. Many teams. One community.</span>
+        </footer>
     </main>
 
 </div>

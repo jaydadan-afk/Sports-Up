@@ -1,0 +1,50 @@
+.page-layout {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 232px;
+    min-width: 232px;
+    background: #211c3a;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    align-self: flex-start;
+    overflow-y: auto;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #f6f5fb;
+    padding: 26px 30px 18px;
+}
+
+.main-body {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 800px) {
+    .page-layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: static;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+    }
+
+    .main-content {
+        min-height: 0;
+        padding: 16px;
+    }
+}

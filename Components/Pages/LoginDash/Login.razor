@@ -2,7 +2,14 @@
 @page "/"
 @page "/login"
 @layout LoginLayout
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using System.ComponentModel.DataAnnotations
+@using SportsUp.DTOs
+@using SportsUp.Services
+@using SportsUp.Services.Interfaces
+@inject IAuthService Auth
+@inject AppSession Session
+@inject NavigationManager Nav
 
 <PageTitle>Login - Sports Up</PageTitle>
 
@@ -42,8 +49,8 @@
 
                
 
-                <button type="submit" class="login-button">
-                    Sign In
+                <button type="submit" class="login-button" disabled="@signingIn">
+                    @(signingIn ? "Signing in..." : "Sign In")
                 </button>
 
             </EditForm>
@@ -90,9 +97,38 @@
     private LoginModel loginModel = new();
     private string? message;
 
-    private void HandleLogin()
+    private bool signingIn;
+
+    private async Task HandleLogin()
     {
-        message = "Login is not connected to the database yet.";
+        message = null;
+        signingIn = true;
+
+        try
+        {
+            var result = await Auth.LoginAsync(new LoginRequestDTO
+            {
+                Email = loginModel.Email,
+                Password = loginModel.Password
+            });
+
+            if (result is null)
+            {
+                message = "Invalid email or password.";
+                return;
+            }
+
+            await Session.SignInAsync(result.Token);
+            Nav.NavigateTo(result.Role == "Admin" ? "/admin/dashboard" : "/student/dashboard");
+        }
+        catch (Exception)
+        {
+            message = "Could not sign in. Check the database connection and that Database/SportsUp.sql was run.";
+        }
+        finally
+        {
+            signingIn = false;
+        }
     }
 
     public class LoginModel

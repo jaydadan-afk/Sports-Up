@@ -1,5 +1,230 @@
-﻿<h3>MyProfile</h3>
+@page "/student/profile"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Profile | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="My profile" Subtitle="Manage your personal information and account." />
+
+    @if (notice is not null)
+    {
+        <div class="st-alert @(noticeOk ? "ok" : "err")" role="status">@notice</div>
+    }
+
+    <StudentState Loading="@Loading" Error="@Error">
+        @if (profile is not null)
+        {
+            <section class="st-split">
+
+                <div class="st-card st-profile-card">
+                    <div class="st-avatar" style="background:@profile.HouseColor">@Session.Initials</div>
+                    <h2>@profile.FullName</h2>
+                    <p class="st-muted">@profile.Course · @profile.YearLevelText</p>
+                    <span class="st-badge muted">@profile.House</span>
+                    @if (!editing)
+                    {
+                        <div><button type="button" class="st-btn" @onclick="StartEdit"><Icon Name="edit" Size="15" /> Edit profile</button></div>
+                    }
+                </div>
+
+                <div class="st-stack">
+
+                    <div class="st-card">
+                        <div class="st-card-head">
+                            <h3>Student information</h3>
+                        </div>
+
+                        @if (!editing)
+                        {
+                            <dl>
+                                <div class="st-info-row"><dt>Student ID</dt><dd>@profile.StudentId</dd></div>
+                                <div class="st-info-row"><dt>Username</dt><dd>@(profile.Username ?? "Not set")</dd></div>
+                                <div class="st-info-row"><dt>Email</dt><dd>@(profile.Email ?? "Not set")</dd></div>
+                                <div class="st-info-row"><dt>Gender</dt><dd>@(string.IsNullOrWhiteSpace(profile.Gender) ? "Not set" : profile.Gender)</dd></div>
+                                <div class="st-info-row"><dt>Program</dt><dd>@profile.Course</dd></div>
+                                <div class="st-info-row"><dt>Year level</dt><dd>@profile.YearLevelText</dd></div>
+                                <div class="st-info-row"><dt>House</dt><dd>@profile.House</dd></div>
+                            </dl>
+                        }
+                        else
+                        {
+                            @if (formError is not null)
+                            {
+                                <div class="st-alert err" role="alert">@formError</div>
+                            }
+
+                            <div class="st-form-grid">
+                                <div class="st-field">
+                                    <label for="pUser">Username</label>
+                                    <input id="pUser" class="st-input" type="text" maxlength="30" autocomplete="username" @bind="username" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="pEmail">Email</label>
+                                    <input id="pEmail" class="st-input" type="email" autocomplete="email" @bind="email" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="pGender">Gender</label>
+                                    <select id="pGender" class="st-select" @bind="gender">
+                                        <option value="">Select gender</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                    </select>
+                                </div>
+                                <div class="st-field">
+                                    <label for="pYear">Year level</label>
+                                    <select id="pYear" class="st-select" @bind="year">
+                                        @for (var y = 1; y <= 4; y++)
+                                        {
+                                            <option value="@y">@StudentFormat.Ordinal(y) year</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+
+                            <p class="st-muted">Name, program and house are managed by the admin.</p>
+                            <div class="st-actions">
+                                <button type="button" class="st-btn outline" @onclick="CancelEdit">Cancel</button>
+                                <button type="button" class="st-btn" disabled="@saving" @onclick="SaveAsync">@(saving ? "Saving..." : "Save changes")</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="st-card">
+                        <div class="st-card-head">
+                            <h3>Password</h3>
+                            @if (!changingPassword)
+                            {
+                                <button type="button" class="st-btn outline sm" @onclick="StartPassword">Change password</button>
+                            }
+                        </div>
+
+                        @if (!changingPassword)
+                        {
+                            <p class="st-muted">Use a strong password that you do not use on other sites.</p>
+                        }
+                        else
+                        {
+                            @if (passwordError is not null)
+                            {
+                                <div class="st-alert err" role="alert">@passwordError</div>
+                            }
+
+                            <div class="st-field">
+                                <label for="pCur">Current password</label>
+                                <input id="pCur" class="st-input" type="password" autocomplete="current-password" @bind="currentPassword" />
+                            </div>
+                            <div class="st-form-grid">
+                                <div class="st-field">
+                                    <label for="pNew">New password</label>
+                                    <input id="pNew" class="st-input" type="password" autocomplete="new-password" @bind="newPassword" />
+                                </div>
+                                <div class="st-field">
+                                    <label for="pConf">Confirm new password</label>
+                                    <input id="pConf" class="st-input" type="password" autocomplete="new-password" @bind="confirmPassword" />
+                                </div>
+                            </div>
+                            <p class="st-muted">At least 8 characters.</p>
+                            <div class="st-actions">
+                                <button type="button" class="st-btn outline" @onclick="CancelPassword">Cancel</button>
+                                <button type="button" class="st-btn" disabled="@savingPassword" @onclick="ChangePasswordAsync">@(savingPassword ? "Saving..." : "Update password")</button>
+                            </div>
+                        }
+                    </div>
+
+                </div>
+            </section>
+        }
+    </StudentState>
+
+</div>
 
 @code {
+    private StudentProfileDTO? profile;
+    private bool editing, saving, noticeOk, changingPassword, savingPassword;
+    private string username = string.Empty, email = string.Empty, gender = string.Empty;
+    private string currentPassword = string.Empty, newPassword = string.Empty, confirmPassword = string.Empty;
+    private int year = 1;
+    private string? notice, formError, passwordError;
 
+    protected override async Task LoadAsync() => profile = await Portal.GetProfileAsync(StudentId);
+
+    private void StartEdit()
+    {
+        username = profile?.Username ?? string.Empty;
+        email = profile?.Email ?? string.Empty;
+        gender = profile?.Gender ?? string.Empty;
+        year = profile?.YearLevel ?? 1;
+        notice = null;
+        formError = null;
+        editing = true;
+    }
+
+    private void CancelEdit()
+    {
+        editing = false;
+        formError = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        var result = await Portal.UpdateProfileAsync(StudentId, new UpdateProfileDTO
+        {
+            Username = username,
+            Email = email,
+            Gender = gender,
+            YearLevel = year
+        });
+        saving = false;
+
+        if (!result.Success)
+        {
+            formError = result.Message;
+            return;
+        }
+
+        editing = false;
+        formError = null;
+        notice = result.Message;
+        noticeOk = true;
+        profile = await Portal.GetProfileAsync(StudentId);
+    }
+
+    private void StartPassword()
+    {
+        currentPassword = newPassword = confirmPassword = string.Empty;
+        passwordError = null;
+        notice = null;
+        changingPassword = true;
+    }
+
+    private void CancelPassword()
+    {
+        currentPassword = newPassword = confirmPassword = string.Empty;
+        passwordError = null;
+        changingPassword = false;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        savingPassword = true;
+        var result = await Portal.ChangePasswordAsync(StudentId, new ChangePasswordDTO
+        {
+            CurrentPassword = currentPassword,
+            NewPassword = newPassword,
+            ConfirmPassword = confirmPassword
+        });
+        savingPassword = false;
+
+        if (!result.Success)
+        {
+            passwordError = result.Message;
+            return;
+        }
+
+        CancelPassword();
+        notice = result.Message;
+        noticeOk = true;
+    }
 }

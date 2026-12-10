@@ -1,5 +1,153 @@
-﻿<h3>StudentDashboard</h3>
+@page "/student/dashboard"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Dashboard | Sports-Up</PageTitle>
+
+<div class="st-page">
+
+    <StudentHeader Title="@($"Welcome back, {data?.FirstName ?? Session.FirstName}!")"
+                   Subtitle="Your team. Your house. Your next big moment.">
+        <a class="st-btn" href="/student/registration?new=true"><Icon Name="plus" Size="16" /> Register for a sport</a>
+    </StudentHeader>
+
+    <StudentState Loading="@Loading" Error="@Error">
+        @if (data is not null)
+        {
+            <section class="st-tiles">
+                <div class="st-tile">
+                    <span class="st-tile-ico gold"><Icon Name="trophy" Size="24" /></span>
+                    <div>
+                        <div class="st-tile-top"><strong>@data.RegistrationCount</strong><b>My registrations</b></div>
+                        <span class="st-tile-sub">Your sports this season</span>
+                    </div>
+                </div>
+                <div class="st-tile">
+                    <span class="st-tile-ico purple"><Icon Name="users" Size="24" /></span>
+                    <div>
+                        <div class="st-tile-top"><strong>@data.TeamCount</strong><b>My team@(data.TeamCount == 1 ? "" : "s")</b></div>
+                        <span class="st-tile-sub">@(data.PrimaryTeam is { } t ? $"{t.House} house" : "Not on a team yet")</span>
+                    </div>
+                </div>
+                <div class="st-tile">
+                    <span class="st-tile-ico purple"><Icon Name="calendar" Size="24" /></span>
+                    <div>
+                        <div class="st-tile-top"><strong>@data.UpcomingMatchCount</strong><b>Upcoming matches</b></div>
+                        <span class="st-tile-sub">Across all sports</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="st-row a">
+                <div class="st-card">
+                    <div class="st-card-head">
+                        <h3>My team</h3>
+                        <span class="st-pill">House</span>
+                    </div>
+                    @if (data.PrimaryTeam is { } team)
+                    {
+                        <div class="st-team-line">
+                            <HouseCrest Name="@team.House" Color="@team.HouseColor" Size="lg" />
+                            <div>
+                                <h4>@team.House</h4>
+                                <p>@team.Sport · @team.Category</p>
+                            </div>
+                        </div>
+                        <div class="st-meta">
+                            <div class="st-meta-group">
+                                <div><small>Captain</small><strong>@(team.CaptainName ?? "Not assigned")</strong></div>
+                                <div><small>Members</small><strong>@team.MemberCount players</strong></div>
+                            </div>
+                            <a class="st-link" href="/student/team">View team <Icon Name="arrow" Size="14" /></a>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="st-muted">You are not on a team yet. Register for a sport to get started.</p>
+                    }
+                </div>
+
+                <div class="st-card">
+                    <div class="st-card-head">
+                        <h3>Next match</h3>
+                        <span class="st-pill">Upcoming</span>
+                    </div>
+                    @if (data.NextMatch is { } m)
+                    {
+                        <div class="st-next-top">
+                            <span class="st-sport-ico"><Icon Name="@StudentFormat.SportIcon(m.Sport)" Size="24" /></span>
+                            <div>
+                                <small>@m.SportLabel</small>
+                                <h4>@m.HomeHouse vs @m.AwayHouse</h4>
+                            </div>
+                        </div>
+                        <div class="st-strip">
+                            <span><Icon Name="calendar" Size="15" /> @StudentFormat.Date(m.ScheduledAt) · @StudentFormat.Time(m.ScheduledAt)</span>
+                            <span><Icon Name="pin" Size="15" /> @m.Venue</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="st-muted">No upcoming match for your house.</p>
+                    }
+                </div>
+            </section>
+
+            <section class="st-row b">
+                <div class="st-card">
+                    <div class="st-card-head">
+                        <h3>Match schedules</h3>
+                        <a class="st-link" href="/student/schedule">View all <Icon Name="arrow" Size="14" /></a>
+                    </div>
+                    @if (data.UpcomingMatches.Count == 0)
+                    {
+                        <p class="st-empty">No upcoming matches.</p>
+                    }
+                    else
+                    {
+                        <div class="st-table-wrap">
+                            <table class="st-table">
+                                <thead><tr><th>Sport / matchup</th><th>Date &amp; time</th><th>Venue</th></tr></thead>
+                                <tbody>
+                                    @foreach (var u in data.UpcomingMatches)
+                                    {
+                                        <tr>
+                                            <td><strong>@u.Sport</strong><span class="st-sub">@u.Category · @u.Matchup</span></td>
+                                            <td><strong>@StudentFormat.Date(u.ScheduledAt)</strong><span class="st-sub">@StudentFormat.Time(u.ScheduledAt)</span></td>
+                                            <td>@u.Venue</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+
+                <div class="st-card">
+                    <div class="st-card-head">
+                        <h3>Latest announcements</h3>
+                        <a class="st-link" href="/student/announcements">View all <Icon Name="arrow" Size="14" /></a>
+                    </div>
+                    @foreach (var a in data.LatestAnnouncements)
+                    {
+                        <article class="st-ann-mini">
+                            <header><Icon Name="megaphone" Size="15" /><strong>@a.Title</strong></header>
+                            <time>@StudentFormat.Date(a.PublishedAt)</time>
+                            <p>@a.Content</p>
+                        </article>
+                    }
+                    @if (data.LatestAnnouncements.Count == 0)
+                    {
+                        <p class="st-empty">No announcements yet.</p>
+                    }
+                </div>
+            </section>
+        }
+    </StudentState>
+
+</div>
 
 @code {
+    private StudentDashboardDTO? data;
 
+    protected override async Task LoadAsync() => data = await Portal.GetDashboardAsync(StudentId);
 }
