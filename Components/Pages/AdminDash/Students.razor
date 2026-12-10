@@ -1,5 +1,158 @@
-﻿<h3>Students</h3>
+﻿@page "/admin/students"
+
+<PageTitle>Students · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Students</h1>
+            <p class="su-sub">Manage student records and house assignments.</p>
+        </div>
+        <button type="button" class="su-btn">+ Add student</button>
+    </div>
+
+    <section class="su-stats">
+        @foreach (var s in Stats)
+        {
+            <div class="su-stat">
+                <div class="su-stat-top">
+                    <span class="su-stat-label">@s.Label</span>
+                    <span class="su-stat-arrow" aria-hidden="true">↗</span>
+                </div>
+                <div class="su-stat-row">
+                    <span class="su-stat-value">@s.Value</span>
+                    <span class="su-stat-note">@s.Note</span>
+                </div>
+            </div>
+        }
+    </section>
+
+    <div class="su-bar">
+        <div class="su-filters">
+            <div class="su-search">
+                <span class="su-search-icon">⌕</span>
+                <input type="text" placeholder="Search ID or name…"
+                       @bind="search" @bind:event="oninput" @bind:after="ResetPage" />
+            </div>
+
+            <select class="su-select" aria-label="Filter by house" @bind="house" @bind:after="ResetPage">
+                <option value="">All houses</option>
+                @foreach (var h in houseOptions)
+                {
+                    <option value="@h">@h</option>
+                }
+            </select>
+        </div>
+
+        <button type="button" class="su-btn-outline">Export</button>
+    </div>
+
+    <section class="su-card">
+        <div class="su-card-head">
+            <h2>Student directory</h2>
+            <span class="su-count">@filtered.Count.ToString("N0")</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Student name</th>
+                    <th>House</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var st in pageItems)
+                {
+                    <tr>
+                        <td class="su-muted">@st.Id</td>
+                        <td class="su-strong">@st.Name</td>
+                        <td>@(string.IsNullOrWhiteSpace(st.House) ? "Unassigned" : st.House)</td>
+                        <td class="su-actions">
+                            <a href="#" @onclick:preventDefault>View</a>
+                            <span class="su-dot">·</span>
+                            <a href="#" @onclick:preventDefault>Edit</a>
+                        </td>
+                    </tr>
+                }
+                @if (filtered.Count == 0)
+                {
+                    <tr>
+                        <td colspan="4" class="su-empty">
+                            @(students.Count == 0 ? "No students yet." : "No students match your search.")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="su-foot-row">
+            <span class="su-muted su-small">Showing @(filtered.Count == 0 ? 0 : (page - 1) * PageSize + 1)–@Math.Min(page * PageSize, filtered.Count) of @filtered.Count.ToString("N0") records</span>
+
+            <div class="su-pager">
+                <button type="button" class="su-page-btn" disabled="@(page <= 1)" aria-label="Previous page" @onclick="() => page--">‹</button>
+                @for (var i = 1; i <= totalPages; i++)
+                {
+                    var n = i;
+                    <button type="button" class="su-page-btn @(n == page ? "su-active" : "")" @onclick="() => page = n">@n</button>
+                }
+                <button type="button" class="su-page-btn" disabled="@(page >= totalPages)" aria-label="Next page" @onclick="() => page++">›</button>
+            </div>
+        </div>
+    </section>
+
+</div>
 
 @code {
+    // Replace with your own model/DTO when you connect the database.
+    record Student(string Id, string Name, string House);
+    record Stat(string Label, string Value, string Note);
 
+    private const int PageSize = 8;
+
+    private List<Student> students = new();   // filled from the database
+    private int athletes;                     // TODO: count of registered athletes from your registrations table
+
+    private string search = "";
+    private string house = "";
+    private int page = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // TODO: load students from your database, for example:
+        // students = (await StudentService.GetAllAsync())
+        //     .Select(s => new Student(s.StudentId, s.FullName, s.HouseName))
+        //     .ToList();
+        await Task.CompletedTask;
+    }
+
+    // ---- stat cards ----
+    private Stat[] Stats => new[]
+    {
+        new Stat("Total students", students.Count.ToString("N0"), "AY 2026-27"),
+        new Stat("Assigned to houses", assigned.ToString("N0"), $"{Pct(assigned, students.Count)} complete"),
+        new Stat("Registered athletes", athletes.ToString("N0"), $"{Pct(athletes, students.Count)} of students"),
+        new Stat("Unassigned", (students.Count - assigned).ToString("N0"), "Need a house")
+    };
+
+    private int assigned => students.Count(s => !string.IsNullOrWhiteSpace(s.House));
+    private static string Pct(int part, int whole) => whole == 0 ? "0%" : $"{part * 100.0 / whole:0.#}%";
+
+    // ---- house dropdown comes from the data ----
+    private List<string> houseOptions => students.Select(s => s.House)
+        .Where(h => !string.IsNullOrWhiteSpace(h)).Distinct().OrderBy(h => h).ToList();
+
+    // ---- search + filter + paging ----
+    private List<Student> filtered => students
+        .Where(s => (house == "" || s.House == house)
+                 && (search.Trim() == ""
+                     || s.Id.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+                     || s.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)))
+        .ToList();
+
+    private int totalPages => Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)PageSize));
+    private IEnumerable<Student> pageItems => filtered.Skip((page - 1) * PageSize).Take(PageSize);
+    private void ResetPage() => page = 1;
 }

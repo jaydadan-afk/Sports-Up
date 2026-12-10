@@ -1,0 +1,282 @@
+﻿@page "/coordinator/announcements"
+@layout CoordinatorsLayout
+@using System.Globalization
+
+<PageTitle>Announcements · Sports Up</PageTitle>
+
+<div class="rg">
+    <h1 class="rg-title">Announcements</h1>
+    <p class="rg-sub">Publish announcements directly to students in your assigned department and sports.</p>
+
+    <div class="rg-banner">
+        <span>Interactive preview &nbsp;·&nbsp; Sample-filled forms &nbsp;·&nbsp; No real messages are sent</span>
+    </div>
+
+    <div class="an-toolbar">
+        <button type="button" class="rg-btn" @onclick="OpenGeneral">+ General announcement</button>
+        <button type="button" class="rg-btn outline" @onclick="OpenEvent">+ Match / event announcement</button>
+    </div>
+
+    @if (notice is not null)
+    {
+        <div class="rg-notice">@notice</div>
+    }
+
+    @foreach (var a in items)
+    {
+        <div class="rg-card an-card">
+            <span class="an-kind">@(a.IsEvent ? "MATCH / EVENT" : "GENERAL")</span>
+            <h2 class="an-name">@a.Title</h2>
+            <p class="an-line">@(a.IsEvent ? a.When : a.Message)</p>
+            <p class="an-meta">@a.Audience</p>
+            <button type="button" class="rg-btn outline" @onclick="() => OpenView(a)">View announcement</button>
+        </div>
+    }
+
+    @if (items.Count == 0)
+    {
+        <div class="rg-card an-card"><p class="an-line">No announcements yet.</p></div>
+    }
+</div>
+
+@* ---------- popups: new general, new match / event, or view ---------- *@
+@if (modal is not null)
+{
+    <div class="rg-overlay" @onclick="Close">
+        <div class="rg-modal" @onclick:stopPropagation="true">
+
+            @if (modal == "view" && viewing is not null)
+            {
+                <div class="rg-modal-head">
+                    <h2>@viewing.Title</h2>
+                    <button type="button" class="rg-x" aria-label="Close" @onclick="Close">&times;</button>
+                </div>
+                <span class="an-kind">@(viewing.IsEvent ? "MATCH / EVENT" : "GENERAL")</span>
+                <p class="an-line">@(viewing.IsEvent ? viewing.When : viewing.Message)</p>
+                <p class="an-meta">@viewing.Audience</p>
+                <div class="rg-foot">
+                    <button type="button" class="rg-btn outline" @onclick="Close">Close</button>
+                </div>
+            }
+            else if (modal == "general")
+            {
+                <div class="rg-modal-head">
+                    <h2>New general announcement</h2>
+                    <button type="button" class="rg-x" aria-label="Close" @onclick="Close">&times;</button>
+                </div>
+                <div class="rg-form">
+                    <label class="an-full">
+                        Title
+                        <input type="text" @bind="draftTitle" @bind:event="oninput" />
+                    </label>
+                    <label class="an-full">
+                        Sports
+                        <select @bind="draftAudience">
+                            @foreach (var s in audiences)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="an-full">
+                        Message
+                        <textarea @bind="draftMessage" @bind:event="oninput"></textarea>
+                    </label>
+                </div>
+                @if (error is not null) { <div class="rg-error">@error</div> }
+                <div class="rg-foot">
+                    <button type="button" class="rg-btn outline" @onclick="Close">Cancel</button>
+                    <button type="button" class="rg-btn" @onclick="PublishGeneral">Publish</button>
+                </div>
+            }
+            else if (modal == "event")
+            {
+                <div class="rg-modal-head">
+                    <h2>New match / event announcement</h2>
+                    <button type="button" class="rg-x" aria-label="Close" @onclick="Close">&times;</button>
+                </div>
+                <div class="rg-form">
+                    <label class="an-full">
+                        Title
+                        <input type="text" @bind="draftTitle" @bind:event="oninput" />
+                    </label>
+                    <label>
+                        Sport
+                        <select @bind="draftSport">
+                            @foreach (var s in sportOptions)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Type
+                        <select @bind="draftType">
+                            @foreach (var t in eventTypes)
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Date
+                        <input type="date" @bind="draftDate" />
+                    </label>
+                    <label>
+                        Venue
+                        <input type="text" @bind="draftVenue" @bind:event="oninput" />
+                    </label>
+                    <label>
+                        Start time
+                        <input type="time" @bind="draftStart" />
+                    </label>
+                    <label>
+                        End time
+                        <input type="time" @bind="draftEnd" />
+                    </label>
+                </div>
+                @if (error is not null) { <div class="rg-error">@error</div> }
+                <div class="rg-foot">
+                    <button type="button" class="rg-btn outline" @onclick="Close">Cancel</button>
+                    <button type="button" class="rg-btn" @onclick="PublishEvent">Publish</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    // TODO: take the department and assigned sports from the signed-in coordinator.
+    private const string Department = "CONM";
+
+    // TODO: load and save these through the database (Announcements table). Sample data only.
+    //       Only publish to students in the coordinator's own department and assigned sports.
+    private class Announcement
+    {
+        public bool IsEvent { get; set; }
+        public string Title { get; set; } = "";
+        public string Message { get; set; } = "";
+        public string When { get; set; } = "";
+        public string Audience { get; set; } = "";
+    }
+
+    private readonly string[] audiences = { "Basketball and Volleyball", "Basketball", "Volleyball" };
+    private readonly string[] sportOptions = { "Basketball · Men", "Volleyball · Women" };
+    private readonly string[] eventTypes = { "Team briefing", "Match", "Practice", "Meeting" };
+
+    private readonly List<Announcement> items = new()
+    {
+        new()
+        {
+            IsEvent = false,
+            Title = "Registration reminder",
+            Message = "Complete participant details before submitting.",
+            Audience = "CONM · Basketball and Volleyball"
+        },
+        new()
+        {
+            IsEvent = true,
+            Title = "Basketball team briefing",
+            When = "Dec 08, 2026 · 3:00–4:00 PM · University Gym",
+            Audience = "CONM · Basketball · Men · Team briefing"
+        },
+    };
+
+    private string? modal;                 // null, "general", "event" or "view"
+    private Announcement? viewing;
+    private string? error;
+    private string? notice;
+
+    private string draftTitle = "";
+    private string draftMessage = "";
+    private string draftAudience = "Basketball and Volleyball";
+    private string draftSport = "Basketball · Men";
+    private string draftType = "Team briefing";
+    private DateTime draftDate = new(2026, 12, 8);
+    private TimeOnly draftStart = new(15, 0);
+    private TimeOnly draftEnd = new(16, 0);
+    private string draftVenue = "University Gym";
+
+    private void OpenGeneral()
+    {
+        // sample-filled form
+        draftTitle = "Registration reminder";
+        draftMessage = "Complete participant details before submitting.";
+        draftAudience = "Basketball and Volleyball";
+        error = null;
+        notice = null;
+        modal = "general";
+    }
+
+   private void OpenEvent()
+{
+    // sample-filled form
+    draftTitle = "Basketball team briefing";
+    draftSport = "Basketball · Men";
+    draftType = "Team briefing";
+    draftDate = new DateTime(2026, 12, 8);
+    draftStart = new TimeOnly(15, 0);
+    draftEnd = new TimeOnly(16, 0);
+    draftVenue = "University Gym";
+    error = null;
+    notice = null;
+    modal = "event";
+}
+
+    private void OpenView(Announcement a)
+    {
+        viewing = a;
+        modal = "view";
+    }
+
+    private void Close()
+    {
+        modal = null;
+        viewing = null;
+        error = null;
+    }
+
+    private void PublishGeneral()
+    {
+        if (string.IsNullOrWhiteSpace(draftTitle) || string.IsNullOrWhiteSpace(draftMessage))
+        {
+            error = "Title and message are required.";
+            return;
+        }
+
+        // TODO: INSERT INTO Announcements (...) for the coordinator's department and sports
+        items.Insert(0, new Announcement
+        {
+            IsEvent = false,
+            Title = draftTitle.Trim(),
+            Message = draftMessage.Trim(),
+            Audience = $"{Department} · {draftAudience}"
+        });
+        notice = "General announcement published (sample only, nothing was sent).";
+        Close();
+    }
+
+    private void PublishEvent()
+    {
+        if (string.IsNullOrWhiteSpace(draftTitle) || string.IsNullOrWhiteSpace(draftVenue))
+        {
+            error = "Title and venue are required.";
+            return;
+        }
+
+        // TODO: INSERT INTO Announcements (...) for the coordinator's department and sports
+        items.Insert(0, new Announcement
+        {
+            IsEvent = true,
+            Title = draftTitle.Trim(),
+            When = $"{draftDate.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture)} · {Short(draftStart)}–{WithAmPm(draftEnd)} · {draftVenue.Trim()}",
+            Audience = $"{Department} · {draftSport} · {draftType}"
+        });
+        notice = "Match / event announcement published (sample only, nothing was sent).";
+        Close();
+    }
+
+    private static string Short(TimeOnly t) => t.ToString("h:mm", CultureInfo.InvariantCulture);
+
+    private static string WithAmPm(TimeOnly t) => t.ToString("h:mm tt", CultureInfo.InvariantCulture);
+}

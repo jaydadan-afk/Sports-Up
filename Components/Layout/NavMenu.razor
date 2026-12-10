@@ -1,75 +1,73 @@
-﻿
-<div class="sports-sidebar">
+﻿@inject NavigationManager Nav
 
-    <div class="sidebar-brand">
-        <h3>Sports Up</h3>
-        <span>Intramurals Manager</span>
+<aside class="sidebar">
+    <div class="brand">
+        <Icon Name="trophy" Size="22" Class="brand-icon" />
+        <span>SPORTS UP</span>
     </div>
+    <div class="brand-sub">INTRAMURALS MANAGEMENT</div>
+    <div class="menu-label">MAIN MENU</div>
 
-    <div class="sidebar-section">
-        <p class="section-title">MENU</p>
+    <nav class="menu">
+        <NavLink class="item" href="admin/dashboard" Match="NavLinkMatch.All"><Icon Name="grid" />Dashboard</NavLink>
+        <NavLink class="item" href="admin/students"><Icon Name="users" />Students</NavLink>
+        <NavLink class="item" href="admin/houses"><Icon Name="home" />Houses</NavLink>
+        <NavLink class="item" href="admin/sports-coordinator"><Icon Name="users" />Sports Coordinator</NavLink>
 
-        <NavLink href="/admin/dashboard" class="sidebar-link">
-            <span class="nav-icon">▦</span>
-            Dashboard
-        </NavLink>
-
-        <NavLink href="/admin/students" class="sidebar-link">
-            <span class="nav-icon">▤</span>
-            Students
-        </NavLink>
-
-        <NavLink href="/admin/houses" class="sidebar-link">
-            <span class="nav-icon">⌂</span>
-            Houses
-        </NavLink>
-
-        <NavLink href="/admin/sports" class="sidebar-link">
-            <span class="nav-icon">○</span>
-            Sports
-        </NavLink>
-
-        <NavLink href="/admin/teams" class="sidebar-link">
-            <span class="nav-icon">♧</span>
-            Teams
-        </NavLink>
-
-        <NavLink href="/admin/registrations" class="sidebar-link">
-            <span class="nav-icon">☷</span>
-            Registrations
-        </NavLink>
-
-        <NavLink href="/admin/matches" class="sidebar-link">
-            <span class="nav-icon">▦</span>
-            Match Schedules
-        </NavLink>
-
-        <NavLink href="/admin/leaderboards" class="sidebar-link">
-            <span class="nav-icon">≡</span>
-            Leaderboards
-        </NavLink>
-    </div>
-
-    <div class="sidebar-section">
-        <p class="section-title">OTHERS</p>
-
-        <NavLink href="/admin/announcements" class="sidebar-link">
-            <span class="nav-icon">▱</span>
-            Announcements
-        </NavLink>
-
-        <NavLink href="/admin/reports" class="sidebar-link">
-            <span class="nav-icon">▤</span>
-            Reports
-        </NavLink>
-    </div>
-
-    <div class="sidebar-footer">
-        <div class="profile-avatar">A</div>
-        <div>
-            <strong>Administrator</strong>
-            <small>Sports Up Admin</small>
+        @* ---- Sports Management dropdown ---- *@
+        <button type="button" class="item toggle @(sportsOpen ? "open" : "")" aria-expanded="@sportsOpen"
+                @onclick="() => sportsOpen = !sportsOpen">
+            <Icon Name="trophy" />Sports Management
+        </button>
+        <div class="submenu @(sportsOpen ? "show" : "")">
+            <div class="submenu-inner">
+                <NavLink class="item sub" href="admin/sports-list">Sports List</NavLink>
+                <NavLink class="item sub" href="admin/sports-categories">Sport Categories</NavLink>
+                <NavLink class="item sub" href="admin/esports">Esports</NavLink>
+            </div>
         </div>
-    </div>
 
-</div>
+        <NavLink class="item" href="admin/registrations"><Icon Name="list" />Registrations</NavLink>
+
+        @* ---- Match Management dropdown ---- *@
+        <button type="button" class="item toggle @(matchOpen ? "open" : "")" aria-expanded="@matchOpen"
+                @onclick="() => matchOpen = !matchOpen">
+            <Icon Name="calendar" />Match Management
+        </button>
+        <div class="submenu @(matchOpen ? "show" : "")">
+            <div class="submenu-inner">
+                <NavLink class="item sub" href="admin/match-schedules">Match Schedules</NavLink>
+                <NavLink class="item sub" href="admin/match-results">Match Results</NavLink>
+            </div>
+        </div>
+
+        <NavLink class="item" href="admin/house-standings"><Icon Name="trophy" />House Standings</NavLink>
+        <NavLink class="item" href="admin/announcements"><Icon Name="bell" />Announcements</NavLink>
+        <NavLink class="item" href="admin/reports"><Icon Name="bar-chart" />Reports</NavLink>
+        <NavLink class="item" href="admin/settings"><Icon Name="settings" />Settings</NavLink>
+    </nav>
+
+    <div class="bottom">
+        <div class="profile">
+            <Icon Name="shield-check" Size="20" Class="profile-icon" />
+            <div>
+                <div class="pname">Jay Mark Dadan</div>
+                <div class="prole">Administrator</div>
+            </div>
+        </div>
+        <NavLink class="item" href="login"><Icon Name="log-out" />Logout</NavLink>
+    </div>
+</aside>
+
+@code {
+    // Dropdowns start closed, unless you are already on one of their pages.
+    private bool sportsOpen;
+    private bool matchOpen;
+
+    protected override void OnInitialized()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri);
+        sportsOpen = path.StartsWith("admin/sports-list") || path.StartsWith("admin/sports-categories") || path.StartsWith("admin/esports");
+        matchOpen = path.StartsWith("admin/match-");
+    }
+}

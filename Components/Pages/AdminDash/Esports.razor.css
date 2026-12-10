@@ -1,0 +1,319 @@
+h1:focus, h1:focus-visible {
+    outline: none;
+}
+
+.su-page {
+    color: var(--su-text);
+}
+
+/* ---------- Header ---------- */
+.su-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.su-page h1.su-title {
+    margin: 0;
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--su-text);
+}
+
+.su-sub {
+    margin: 6px 0 0;
+    font-size: 15px;
+    color: var(--su-muted);
+}
+
+/* ---------- Buttons ---------- */
+.su-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border: 1px solid var(--su-primary);
+    border-radius: 10px;
+    background: var(--su-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+    .su-btn:hover {
+        opacity: .9;
+    }
+
+.su-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid var(--su-border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--su-text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+    .su-btn-outline:hover {
+        background: var(--su-bg);
+    }
+
+/* ---------- Search + filters ---------- */
+.su-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.su-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.su-search {
+    position: relative;
+}
+
+.su-search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--su-muted);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.su-search input,
+.su-select {
+    height: 38px;
+    border: 1px solid var(--su-border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--su-text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.su-search input {
+    width: 240px;
+    padding: 0 12px 0 34px;
+}
+
+.su-select {
+    padding: 0 12px;
+    cursor: pointer;
+}
+
+    .su-search input:focus,
+    .su-select:focus {
+        outline: 2px solid var(--su-primary-soft);
+        border-color: var(--su-primary);
+    }
+
+/* ---------- Card + table ---------- */
+.su-card {
+    background: #fff;
+    border: 1px solid var(--su-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(25, 23, 47, .04);
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+.su-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 20px 14px;
+}
+
+    .su-card-head h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--su-text);
+    }
+
+.su-count {
+    font-size: 12px;
+    color: var(--su-muted);
+}
+
+.su-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+    .su-table th {
+        padding: 12px 20px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--su-muted);
+        background: #fafafd;
+        border-top: 1px solid var(--su-border);
+        border-bottom: 1px solid var(--su-border);
+    }
+
+    .su-table td {
+        padding: 15px 20px;
+        font-size: 14px;
+        color: var(--su-text);
+        border-bottom: 1px solid #eeeef5;
+    }
+
+    .su-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .su-table tbody tr:hover {
+        background: #faf9fe;
+    }
+
+.su-muted {
+    color: var(--su-muted) !important;
+}
+
+.su-small {
+    font-size: 12px;
+}
+
+.su-strong {
+    font-weight: 600;
+}
+
+.su-empty {
+    text-align: center;
+    color: var(--su-muted);
+    padding: 30px !important;
+}
+
+/* ---------- Status badge ---------- */
+.su-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.su-ok {
+    background: #e3f5ec;
+    color: #16865b;
+}
+
+.su-off {
+    background: #eceef5;
+    color: #77758a;
+}
+
+/* ---------- Row actions ---------- */
+.su-actions a {
+    font-size: 13px;
+    color: var(--su-primary);
+}
+
+    .su-actions a:hover {
+        text-decoration: underline;
+    }
+
+.su-dot {
+    color: #b9b7cc;
+    margin: 0 6px;
+}
+
+/* ---------- Table footer ---------- */
+.su-foot-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--su-border);
+    color: var(--su-muted);
+}
+
+/* ---------- Info boxes (format / eligibility / requirements) ---------- */
+.su-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.su-info {
+    background: #fff;
+    border: 1px solid var(--su-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(25, 23, 47, .04);
+    padding: 18px 20px;
+}
+
+    .su-info h3 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--su-text);
+    }
+
+    .su-info p {
+        margin: 8px 0 12px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--su-muted);
+    }
+
+    .su-info a {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--su-primary);
+    }
+
+        .su-info a:hover {
+            text-decoration: underline;
+        }
+
+@media (max-width: 1000px) {
+    .su-info-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .su-head {
+        flex-wrap: wrap;
+    }
+
+    .su-search {
+        flex: 1 1 100%;
+    }
+
+        .su-search input {
+            width: 100%;
+        }
+
+    .su-card {
+        overflow-x: auto;
+    }
+
+    .su-foot-row {
+        min-width: 500px;
+    }
+}

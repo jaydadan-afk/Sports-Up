@@ -1,0 +1,143 @@
+/* Students page: styling that matches the Figma design.
+   Base classes (su-*) come from the global app.css. */
+
+.su-title {
+    font-size: 1.875rem;
+}
+
+/* ---- stat cards ---- */
+.su-stats {
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.su-stat {
+    border-radius: 14px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 3px rgba(21, 23, 58, .08), 0 6px 18px rgba(21, 23, 58, .06);
+}
+
+.su-stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.su-stat-label {
+    font-size: .9375rem;
+}
+
+.su-stat-arrow {
+    color: var(--su-primary);
+    font-size: .9375rem;
+}
+
+.su-stat-value {
+    font-size: 2.25rem;
+}
+
+.su-stat-note {
+    font-size: .875rem;
+    font-weight: 500;
+}
+
+/* ---- toolbar ---- */
+.su-bar {
+    margin-bottom: 22px;
+}
+
+.su-search input {
+    width: 320px;
+}
+
+.su-search input,
+.su-select,
+.su-btn-outline {
+    height: 42px;
+    border-radius: 10px;
+    font-size: .9375rem;
+}
+
+/* ---- directory card ---- */
+.su-card {
+    border-radius: 14px;
+    padding: 22px 24px 20px;
+    overflow: visible;
+    box-shadow: 0 1px 3px rgba(21, 23, 58, .08), 0 6px 18px rgba(21, 23, 58, .06);
+}
+
+.su-card-head {
+    padding: 0 0 16px;
+}
+
+    .su-card-head h2 {
+        font-size: 1.1875rem;
+    }
+
+.su-count {
+    color: var(--su-primary);
+    font-weight: 600;
+    font-size: .9375rem;
+}
+
+/* ---- table ---- */
+.su-table th {
+    background: var(--su-bg);
+    border: 0;
+    padding: 12px 16px;
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+    .su-table th:first-child {
+        border-radius: 10px 0 0 10px;
+    }
+
+    .su-table th:last-child {
+        border-radius: 0 10px 10px 0;
+    }
+
+.su-table td {
+    padding: 16px;
+    font-size: .9375rem;
+}
+
+/* ---- footer + pager ---- */
+.su-foot-row {
+    border-top: 0;
+    padding: 18px 0 0;
+}
+
+.su-pager {
+    gap: 8px;
+}
+
+.su-page-btn {
+    min-width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: .9375rem;
+}
+
+/* ---- phone ---- */
+@media (max-width: 575.98px) {
+    .su-title {
+        font-size: 1.625rem;
+    }
+
+    .su-stat {
+        padding: 18px;
+    }
+
+    .su-stat-value {
+        font-size: 1.875rem;
+    }
+
+    .su-search input {
+        width: 100%;
+    }
+
+    .su-card {
+        padding: 18px;
+    }
+}

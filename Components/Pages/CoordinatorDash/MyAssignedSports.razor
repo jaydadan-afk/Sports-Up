@@ -1,0 +1,79 @@
+﻿@page "/coordinator/my-sports"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IRegistrationService Registrations
+@inject IMatchScheduleService Schedules
+
+<PageTitle>Assigned Sports · Sports Up</PageTitle>
+
+<div class="as">
+    <h1 class="as-title">Assigned Sports</h1>
+    <p class="as-sub">View the sports assigned to you by the Admin.</p>
+
+    <div class="as-banner">
+        <span>@Department &nbsp;·&nbsp; @string.Join(" and ", sports.Select(s => s.Name)) &nbsp;·&nbsp; Assigned department and sports only</span>
+        <span class="as-preview">Live data</span>
+    </div>
+
+    <div class="as-grid">
+        @foreach (var s in sports)
+        {
+            <div class="as-card">
+                <h2 class="as-name">@s.Name</h2>
+                <p class="as-detail">@s.Detail</p>
+                <p class="as-dept">@Department department</p>
+
+                <div class="as-stats">
+                    <div><span class="as-num">@s.Participants</span><span class="as-label">Participants</span></div>
+                    <div><span class="as-num">@s.Pending.ToString("00")</span><span class="as-label">Pending</span></div>
+                    <div><span class="as-num">@s.Upcoming.ToString("00")</span><span class="as-label">Upcoming matches</span></div>
+                </div>
+
+                <p class="as-managed">Assignment managed by Admin</p>
+
+                <div class="as-actions">
+                    <a class="as-btn" href="coordinator/participants">View participants</a>
+                    <a class="as-btn outline" href="coordinator/schedules">View match schedules</a>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="as-info">
+        <h2>Access and responsibilities</h2>
+        <p>Verify registrations, manage participation and submit results for these sports.</p>
+        <p>View Admin-managed schedules and official standings; publish to assigned students.</p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private record AssignedSport(string Name, string Detail, int Participants, int Pending, int Upcoming);
+
+    private List<AssignedSport> sports = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Profile is null) return;
+
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        var regs = await Registrations.GetAsync(Profile.HouseId, sportIds);
+        var matches = (await Schedules.GetAsync(sportIds))
+            .Where(m => (m.HomeHouseId == Profile.HouseId || m.AwayHouseId == Profile.HouseId)
+                        && m.Status == "Scheduled" && m.MatchDate.Date >= DateTime.Today)
+            .ToList();
+
+        sports = Profile.Sports
+            .Select(s => new AssignedSport(
+                s.Name,
+                s.CategoryName,
+                regs.Count(r => r.SportId == s.SportId && r.Status == "Approved"),
+                regs.Count(r => r.SportId == s.SportId && r.Status == "Pending"),
+                matches.Count(m => m.SportId == s.SportId)))
+            .ToList();
+    }
+}

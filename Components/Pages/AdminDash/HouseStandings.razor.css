@@ -1,0 +1,364 @@
+/* Uses the --su-* tokens and page-head / page-sub from app.css */
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+    .page-head .page-sub {
+        margin: 6px 0 0;
+    }
+
+.season {
+    background: var(--su-primary-soft);
+    color: var(--su-primary);
+    font-size: .875rem;
+    font-weight: 600;
+    padding: .4rem .9rem;
+    border-radius: 999px;
+}
+
+.su-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    border-radius: 10px;
+    padding: .6rem 1.1rem;
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 500;
+    background: var(--su-card);
+    color: var(--su-text);
+    border: 1px solid var(--su-border);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+    .su-btn-outline:hover {
+        background: var(--su-primary-soft);
+    }
+
+.su-card {
+    background: var(--su-card);
+    border: 1px solid var(--su-border);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(21, 23, 58, .08), 0 6px 18px rgba(21, 23, 58, .06);
+}
+
+.table-card {
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+.card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: 1.25rem 1.4rem 0;
+}
+
+    .card-head h3 {
+        font-size: 1.1875rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+.updated {
+    font-size: .875rem;
+    color: var(--su-muted);
+}
+
+.hint {
+    margin: .25rem 0 0;
+    padding: 0 1.4rem;
+    font-size: .9375rem;
+    color: var(--su-muted);
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem 1.4rem 1.25rem;
+}
+
+    .info-row p {
+        margin: 0;
+        max-width: 42rem;
+        font-size: .9375rem;
+        color: var(--su-muted);
+        line-height: 1.55;
+    }
+
+/* ---------- tables ---------- */
+table.data {
+    width: 100%;
+    min-width: 44rem;
+    border-collapse: collapse;
+}
+
+    table.data th {
+        text-align: left;
+        font-size: .8125rem;
+        font-weight: 600;
+        color: var(--su-muted);
+        padding: .8rem 1.4rem;
+        background: #faf9fe;
+        border-top: 1px solid var(--su-border);
+        border-bottom: 1px solid var(--su-border);
+        white-space: nowrap;
+    }
+
+    table.data td {
+        padding: 1rem 1.4rem;
+        font-size: .9375rem;
+        border-bottom: 1px solid #efedfa;
+        white-space: nowrap;
+    }
+
+    table.data tr:last-child td {
+        border-bottom: 0;
+    }
+
+    table.data .num {
+        text-align: center;
+    }
+
+    table.data .strong {
+        font-weight: 700;
+    }
+
+    table.data .muted {
+        color: var(--su-muted);
+    }
+
+    table.data .zero {
+        color: #b4b5c9;
+    }
+
+    table.data .empty {
+        text-align: center;
+        color: var(--su-muted);
+        padding: 2.2rem 1.4rem;
+        white-space: normal;
+    }
+
+.rank {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 999px;
+    font-size: .875rem;
+    font-weight: 700;
+    background: #f1f0f9;
+    color: var(--su-muted);
+}
+
+    .rank.first {
+        background: var(--su-primary-soft);
+        color: var(--su-primary);
+    }
+
+.house {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.hbadge {
+    width: 2.4rem;
+    height: 2.4rem;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    font-size: .8125rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: var(--su-primary-soft);
+    color: var(--su-primary);
+}
+
+/* ---------- sport standings ---------- */
+.section-head {
+    margin: 2rem 0 1rem;
+}
+
+    .section-head h2 {
+        font-size: 1.375rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .section-head .page-sub {
+        margin: 4px 0 0;
+    }
+
+.sport-bar {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--su-border);
+}
+
+    .sport-bar label {
+        font-size: .9375rem;
+        font-weight: 600;
+    }
+
+    .sport-bar select {
+        height: 2.6rem;
+        min-width: 16rem;
+        max-width: 100%;
+        border: 1px solid var(--su-border);
+        border-radius: 10px;
+        background: var(--su-card);
+        font: inherit;
+        font-size: .9375rem;
+        color: var(--su-text);
+        padding: 0 .9rem;
+        cursor: pointer;
+    }
+
+        .sport-bar select:focus {
+            outline: 2px solid #cfc6fb;
+            border-color: var(--su-primary);
+        }
+
+        .sport-bar select:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+.tie {
+    padding: 1rem 1.3rem;
+    margin-bottom: 1.5rem;
+    background: var(--su-primary-soft);
+    border-radius: 12px;
+    font-size: .9375rem;
+    line-height: 1.5;
+}
+
+/* ---------- scoring guide pop-up (hs- names avoid Bootstrap's own .modal) ---------- */
+.hs-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(15, 17, 45, .55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.hs-modal {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(15, 17, 45, .35);
+}
+
+.hs-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 22px 26px 6px;
+}
+
+    .hs-head h2 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+.hs-x {
+    background: none;
+    border: 0;
+    font-size: 1.75rem;
+    line-height: 1;
+    color: var(--su-muted);
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+    .hs-x:hover {
+        color: var(--su-text);
+    }
+
+.hs-body {
+    padding: 8px 26px 20px;
+}
+
+    .hs-body p {
+        margin: 0 0 14px;
+        font-size: .9375rem;
+        color: var(--su-muted);
+        line-height: 1.55;
+    }
+
+    .hs-body .guide {
+        min-width: 0;
+    }
+
+        .hs-body .guide th, .hs-body .guide td {
+            padding-left: .9rem;
+            padding-right: .9rem;
+        }
+
+    .hs-body .guide-note {
+        margin: 14px 0 0;
+        font-size: .875rem;
+    }
+
+.hs-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 14px 26px 20px;
+    border-top: 1px solid var(--su-border);
+    background: #fcfcff;
+}
+
+/* ---------- tablet & phone ---------- */
+@media (max-width: 575.98px) {
+    .card-head, .hint, .info-row, .sport-bar {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+        .sport-bar select {
+            width: 100%;
+            min-width: 0;
+        }
+
+    .hs-backdrop {
+        padding: 12px;
+        align-items: flex-end;
+    }
+
+    .hs-modal {
+        max-width: none;
+    }
+
+    .hs-head, .hs-body, .hs-foot {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+}

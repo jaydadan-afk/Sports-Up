@@ -1,0 +1,228 @@
+/* Sports Coordinator: only styles specific to this page.
+   Header, buttons, table, badges, pager, modal and toast come from app.css. */
+
+/* ---------- Assigned-sports chips ---------- */
+.su-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.su-chip {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--su-primary-soft);
+    color: var(--su-primary);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.su-chip-more {
+    background: #eceef5;
+    color: #77758a;
+    cursor: default;
+}
+
+/* ---------- Table cell alignment ---------- */
+.su-table td {
+    vertical-align: middle;
+}
+
+/* ---------- Sport checklist inside the modal ---------- */
+.su-form-label {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--su-text);
+}
+
+.su-checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px 14px;
+}
+
+.su-form .su-check {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.su-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--su-primary);
+}
+
+
+/* ---------- sports dropdown (multi-select) in the add / edit form ---------- */
+.sc-field {
+    display: block;
+}
+
+.sc-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--su-text);
+}
+
+.sc-count {
+    font-weight: 400;
+    color: var(--su-muted);
+}
+
+.sc-dd {
+    position: relative;
+}
+
+.sc-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 14px;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    color: var(--su-text);
+    background: #fff;
+    border: 1px solid #d9d7ea;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+    .sc-trigger:hover {
+        border-color: #bdb6ea;
+    }
+
+    .sc-trigger:focus-visible, .sc-trigger.open {
+        outline: none;
+        border-color: var(--su-primary);
+        box-shadow: 0 0 0 3px rgba(124, 92, 240, .15);
+    }
+
+        .sc-trigger.open .sc-caret {
+            transform: rotate(180deg);
+        }
+
+.sc-placeholder {
+    color: var(--su-muted);
+}
+
+.sc-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sc-caret {
+    flex-shrink: 0;
+    color: var(--su-muted);
+    transition: transform .15s ease;
+}
+
+.sc-shield {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+}
+
+.sc-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 31;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--su-border);
+    border-radius: 12px;
+    box-shadow: 0 14px 34px rgba(21, 23, 58, .18);
+}
+
+    .sc-panel .sc-opt {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: 9px 10px;
+        font-size: 14px;
+        font-weight: 400;
+        color: var(--su-text);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+        .sc-panel .sc-opt:hover {
+            background: var(--su-primary-soft);
+        }
+
+        .sc-panel .sc-opt input {
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            flex-shrink: 0;
+            accent-color: #7c5cf0;
+        }
+
+.sc-none {
+    margin: 0;
+    padding: 12px;
+    font-size: 13px;
+    color: var(--su-muted);
+}
+
+.sc-picked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.sc-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px 4px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--su-primary);
+    background: var(--su-primary-soft);
+    border-radius: 999px;
+}
+
+    .sc-tag button {
+        display: grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        font-size: 14px;
+        line-height: 1;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        border-radius: 50%;
+        cursor: pointer;
+    }
+
+        .sc-tag button:hover {
+            background: rgba(124, 92, 240, .18);
+        }

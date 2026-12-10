@@ -1,5 +1,376 @@
-﻿<h3>Reports</h3>
+﻿@page "/admin/reports"
+@using System.Text
+@inject IJSRuntime JS
+
+<PageTitle>Reports · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Reports</h1>
+            <p class="su-sub">Turn participation and performance into insights.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="ExportReport">↓ Export report</button>
+    </div>
+
+    @* ---------- Filters ---------- *@
+    <div class="su-bar">
+        <div class="su-filters">
+            <select class="su-select" aria-label="Academic year" @bind="academicYear">
+                <option value="2026-2027">AY 2026-2027</option>
+            </select>
+
+            <input type="date" class="su-select" aria-label="From date" @bind="dateFrom" @bind:after="Recalc" />
+            <input type="date" class="su-select" aria-label="To date" @bind="dateTo" @bind:after="Recalc" />
+
+            <select class="su-select" aria-label="Filter by house" @bind="houseFilter" @bind:after="Recalc">
+                <option value="">All houses</option>
+                @foreach (var h in houseNames)
+                {
+                    <option value="@h">@h</option>
+                }
+            </select>
+
+            <select class="su-select" aria-label="Filter by sport" @bind="sportFilter" @bind:after="Recalc">
+                <option value="">All sports</option>
+                @foreach (var s in sportNames)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+
+            <button type="button" class="su-btn-outline" @onclick="ResetFilters">Reset</button>
+        </div>
+
+        <span class="su-muted su-small">Updated today, @updatedAt.ToString("h:mm tt")</span>
+    </div>
+
+    @* ---------- Stat cards ---------- *@
+    <section class="su-stats">
+        @foreach (var s in Stats)
+        {
+            <div class="su-stat">
+                <span class="su-stat-label">@s.Label</span>
+                <div class="su-stat-row">
+                    <span class="su-stat-value">@s.Value</span>
+                    <span class="su-stat-note">@s.Note</span>
+                </div>
+            </div>
+        }
+    </section>
+
+       @* ---------- Charts ---------- *@
+    @{
+        var deg = Degrees.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+    <section style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-bottom:22px;">
+
+        <div class="su-card" style="padding:22px 24px 20px;border-radius:14px;overflow:visible;margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <h2 style="margin:0;font-size:1.1875rem;font-weight:600;">Registrations by sport</h2>
+                <span style="font-size:.8125rem;font-weight:500;color:#7c5cf0;">Top 6 sports</span>
+            </div>
+            <p style="margin:0 0 18px;font-size:.8125rem;color:#6b6c88;">Total entries across boys, girls, and mixed categories</p>
+
+            @if (!sportsShown.Any())
+            {
+                <div class="su-empty">No registrations for the selected filters.</div>
+            }
+            else
+            {
+                <div style="display:flex;align-items:flex-end;justify-content:space-around;gap:14px;padding:0 8px;">
+                    @foreach (var s in sportsShown)
+                    {
+                        <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                            <div style="height:210px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;">
+                                <span style="font-size:.8125rem;font-weight:700;color:#1d1d3b;">@s.Count</span>
+                                <div style="width:100%;max-width:44px;height:@(BarHeight(s.Count))px;background:#7c5cf0;border-radius:8px 8px 6px 6px;"></div>
+                            </div>
+                            <span title="@s.Sport" style="font-size:.6875rem;color:#6b6c88;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">@s.Sport</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="su-card" style="padding:22px 24px 20px;border-radius:14px;overflow:visible;margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <h2 style="margin:0;font-size:1.1875rem;font-weight:600;">Overall participation</h2>
+                <span style="font-size:.8125rem;font-weight:500;color:#7c5cf0;">@(houseFilter == "" ? "All students" : houseFilter)</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:14px;">
+                <div style="position:relative;width:200px;height:200px;border-radius:50%;background:conic-gradient(#7c5cf0 0deg @(deg)deg, #ece9fd @(deg)deg 360deg);">
+                    <div style="position:absolute;top:24px;left:24px;right:24px;bottom:24px;background:#fff;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                        <strong style="font-size:1.75rem;line-height:1.1;color:#1d1d3b;">@Pct(participants, totalStudents)</strong>
+                        <span style="font-size:.75rem;color:#6b6c88;">participation</span>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:.75rem;color:#6b6c88;">
+                    <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7c5cf0;margin-right:6px;"></i>@participants.ToString("N0") participating</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#9a9cb5;margin-right:6px;"></i>@((totalStudents - participants).ToString("N0")) not registered</span>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    @* ---------- House breakdown ---------- *@
+    <section class="su-card">
+        <div class="su-card-head">
+            <h2>House participation breakdown</h2>
+            <span class="link-note">Unique students · not registration entries</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr>
+                    <th>House</th>
+                    <th>Students</th>
+                    <th>Participants</th>
+                    <th>Participation rate</th>
+                    <th>Registrations</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var h in visibleHouses)
+                {
+                    <tr>
+                        <td class="su-strong">@h.House</td>
+                        <td>@h.Students.ToString("N0")</td>
+                        <td>@h.Participants.ToString("N0")</td>
+                        <td class="rate">@Pct(h.Participants, h.Students)</td>
+                        <td>@h.Registrations.ToString("N0")</td>
+                    </tr>
+                }
+                @if (!visibleHouses.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="su-empty">No data yet.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+</div>
+
+@if (toast != null)
+{
+    <div class="su-toast">@toast</div>
+}
 
 @code {
+    record Stat(string Label, string Value, string Note);
+    record SportCount(string Sport, int Count);
+    record HouseRow(string House, int Students, int Participants, int Registrations);
 
+    // Replace these with your own DTOs when you connect the database.
+    record StudentRec(string Id, string House);
+    record RegistrationRec(string StudentId, string House, string Sport, DateTime Date);
+    record MatchRec(DateTime Date, bool Completed);
+
+    private static readonly DateTime DefaultFrom = new(2026, 11, 23);
+    private static readonly DateTime DefaultTo = new(2026, 12, 18);
+
+    // ---- filters ----
+    private string academicYear = "2026-2027";
+    private DateTime dateFrom = DefaultFrom;
+    private DateTime dateTo = DefaultTo;
+    private string houseFilter = "";
+    private string sportFilter = "";
+
+    // ---- raw data (filled from the database) ----
+    private List<StudentRec> allStudents = new();
+    private List<RegistrationRec> allRegistrations = new();
+    private List<MatchRec> allMatches = new();
+
+    private List<string> houseNames = new();
+    private List<string> sportNames = new();
+
+    // ---- computed results ----
+    private List<SportCount> sportsShown = new();
+    private List<HouseRow> visibleHouses = new();
+    private int totalStudents, participants, registrations, matchesDone, matchesTotal;
+    private DateTime rangeFrom = DefaultFrom, rangeTo = DefaultTo;
+    private DateTime updatedAt = DateTime.Now;
+    private string? toast;
+
+    // Set to false once you load real data below.
+    private bool useSampleData = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (useSampleData)
+        {
+            LoadSampleData();
+        }
+        else
+        {
+            // TODO: load from your database, for example:
+            // allStudents = (await ReportService.GetStudentsAsync(academicYear))
+            //     .Select(s => new StudentRec(s.StudentId, s.HouseName)).ToList();
+            // allRegistrations = (await ReportService.GetRegistrationsAsync(academicYear))
+            //     .Select(r => new RegistrationRec(r.StudentId, r.HouseName, r.SportName, r.RegisteredOn)).ToList();
+            // allMatches = (await ReportService.GetMatchesAsync(academicYear))
+            //     .Select(m => new MatchRec(m.MatchDate, m.IsCompleted)).ToList();
+            await Task.CompletedTask;
+        }
+
+        houseNames = allStudents.Select(s => s.House).Distinct().OrderBy(h => h).ToList();
+        sportNames = allRegistrations.Select(r => r.Sport).Distinct().OrderBy(s => s).ToList();
+
+        Recalc();
+    }
+
+    // ---- recompute everything whenever a filter changes ----
+    private void Recalc()
+    {
+        // allow the dates to be picked in any order
+        rangeFrom = dateFrom.Date <= dateTo.Date ? dateFrom.Date : dateTo.Date;
+        rangeTo = dateFrom.Date <= dateTo.Date ? dateTo.Date : dateFrom.Date;
+        var end = rangeTo.AddDays(1);
+
+        var regs = allRegistrations
+            .Where(r => r.Date >= rangeFrom && r.Date < end
+                     && (houseFilter == "" || r.House == houseFilter)
+                     && (sportFilter == "" || r.Sport == sportFilter))
+            .ToList();
+
+        totalStudents = allStudents.Count(s => houseFilter == "" || s.House == houseFilter);
+        participants = regs.Select(r => r.StudentId).Distinct().Count();
+        registrations = regs.Count;
+
+        sportsShown = regs
+            .GroupBy(r => r.Sport)
+            .Select(g => new SportCount(g.Key, g.Count()))
+            .OrderByDescending(x => x.Count)
+            .Take(6)
+            .ToList();
+
+        visibleHouses = houseNames
+            .Where(h => houseFilter == "" || h == houseFilter)
+            .Select(h => new HouseRow(
+                h,
+                allStudents.Count(s => s.House == h),
+                regs.Where(r => r.House == h).Select(r => r.StudentId).Distinct().Count(),
+                regs.Count(r => r.House == h)))
+            .ToList();
+
+        var matches = allMatches.Where(m => m.Date >= rangeFrom && m.Date < end).ToList();
+        matchesTotal = matches.Count;
+        matchesDone = matches.Count(m => m.Completed);
+
+        updatedAt = DateTime.Now;
+    }
+
+    private void ResetFilters()
+    {
+        houseFilter = "";
+        sportFilter = "";
+        dateFrom = DefaultFrom;
+        dateTo = DefaultTo;
+        Recalc();
+    }
+
+    // ---- export (CSV opens in Excel) ----
+    private async Task ExportReport()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Sports Up - Reports");
+        sb.AppendLine($"Academic year,{Csv(academicYear)}");
+        sb.AppendLine($"Date range,{rangeFrom:yyyy-MM-dd} to {rangeTo:yyyy-MM-dd}");
+        sb.AppendLine($"House,{Csv(houseFilter == "" ? "All houses" : houseFilter)}");
+        sb.AppendLine($"Sport,{Csv(sportFilter == "" ? "All sports" : sportFilter)}");
+        sb.AppendLine();
+
+        sb.AppendLine("Summary");
+        foreach (var s in Stats)
+            sb.AppendLine($"{Csv(s.Label)},{Csv(s.Value)}");
+        sb.AppendLine();
+
+        sb.AppendLine("Registrations by sport");
+        sb.AppendLine("Sport,Registrations");
+        foreach (var s in sportsShown)
+            sb.AppendLine($"{Csv(s.Sport)},{s.Count}");
+        sb.AppendLine();
+
+        sb.AppendLine("House participation breakdown");
+        sb.AppendLine("House,Students,Participants,Participation rate,Registrations");
+        foreach (var h in visibleHouses)
+            sb.AppendLine($"{Csv(h.House)},{h.Students},{h.Participants},{Pct(h.Participants, h.Students)},{h.Registrations}");
+
+        await JS.InvokeVoidAsync("downloadFile", $"sports-up-report-{DateTime.Now:yyyyMMdd-HHmm}.csv", "text/csv;charset=utf-8", sb.ToString());
+        await ShowToast("Report exported.");
+    }
+
+    private static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+
+    private async Task ShowToast(string message)
+    {
+        toast = message;
+        StateHasChanged();
+        await Task.Delay(2500);
+        toast = null;
+        StateHasChanged();
+    }
+
+    // ---- stat cards ----
+    private Stat[] Stats => new[]
+    {
+        new Stat("Student participants", participants.ToString("N0"), $"Of {totalStudents:N0} students"),
+        new Stat("Participation rate", Pct(participants, totalStudents), houseFilter == "" ? "All houses" : houseFilter),
+        new Stat("Sport registrations", registrations.ToString("N0"), "Multiple entries allowed"),
+        new Stat("Completed matches", $"{matchesDone} / {matchesTotal}", $"{Pct(matchesDone, matchesTotal)} complete")
+    };
+
+    // ---- helpers ----
+    private static string Pct(int part, int whole) => whole == 0 ? "0%" : $"{part * 100.0 / whole:0.#}%";
+
+    private double Degrees => totalStudents == 0 ? 0 : participants * 360.0 / totalStudents;
+
+    private int BarHeight(int count)
+    {
+        var max = sportsShown.Count == 0 ? 1 : sportsShown.Max(s => s.Count);
+        return max == 0 ? 0 : (int)Math.Round(count * 170.0 / max);
+    }
+
+    // ---- sample data so you can try the filters and export right now ----
+    private void LoadSampleData()
+    {
+        var rnd = new Random(42);
+        var houses = new (string Name, int Size)[]
+        {
+            ("Red Phoenix", 312), ("Blue Stallions", 308), ("Green Archers", 316), ("Yellow Titans", 312)
+        };
+        var sports = new[] { "Basketball", "Volleyball", "Badminton", "Athletics", "Football", "Table tennis", "Chess", "Swimming" };
+
+        var id = 1;
+        foreach (var (house, size) in houses)
+        {
+            for (var i = 0; i < size; i++, id++)
+            {
+                var sid = $"2026-{id:0000}";
+                allStudents.Add(new StudentRec(sid, house));
+
+                if (rnd.NextDouble() < 0.69)
+                {
+                    var first = sports[(int)(Math.Pow(rnd.NextDouble(), 1.6) * sports.Length)];
+                    allRegistrations.Add(new RegistrationRec(sid, house, first, DefaultFrom.AddDays(rnd.Next(0, 26))));
+
+                    if (rnd.NextDouble() < 0.25)
+                    {
+                        var second = sports[(int)(Math.Pow(rnd.NextDouble(), 1.6) * sports.Length)];
+                        if (second != first)
+                            allRegistrations.Add(new RegistrationRec(sid, house, second, DefaultFrom.AddDays(rnd.Next(0, 26))));
+                    }
+                }
+            }
+        }
+
+        for (var m = 0; m < 72; m++)
+            allMatches.Add(new MatchRec(DefaultFrom.AddDays(rnd.Next(0, 26)), rnd.NextDouble() < 0.58));
+    }
 }

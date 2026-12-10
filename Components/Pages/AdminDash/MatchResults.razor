@@ -1,5 +1,385 @@
-﻿<h3>MatchResults</h3>
+﻿@page "/admin/match-results"
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IMatchResultService ResultService
+@inject IMatchScheduleService ScheduleService
+@inject IAnnouncementService Announcements
+@inject IJSRuntime JS
+
+<PageTitle>Match Results | Sports Up</PageTitle>
+
+<div class="results-page">
+
+    <div class="page-head">
+        <div>
+            <h1>Match Results</h1>
+            <p>Review what coordinators submit. Approved results update the leaderboard automatically.</p>
+        </div>
+        <button type="button" class="btn-primary" @onclick="OpenRecord">+ Record result</button>
+    </div>
+
+    <div class="rv-stats">
+        <div class="rv-stat">
+            <span class="rv-stat-num">@Count("Pending")</span>
+            <span class="rv-stat-label">Awaiting review</span>
+        </div>
+        <div class="rv-stat">
+            <span class="rv-stat-num">@Count("Confirmed")</span>
+            <span class="rv-stat-label">Official results</span>
+        </div>
+        <div class="rv-stat">
+            <span class="rv-stat-num">@Count("Returned")</span>
+            <span class="rv-stat-label">Returned for revision</span>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="toolbar">
+            <select class="filter-select" @bind="SportFilter">
+                <option value="">All sports</option>
+                @foreach (var s in Sports)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+            <select class="filter-select" @bind="Tab">
+                <option value="">All statuses</option>
+                <option value="Pending">Awaiting review</option>
+                <option value="Confirmed">Official</option>
+                <option value="Returned">Returned for revision</option>
+            </select>
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Sport</th>
+                    <th>Match</th>
+                    <th>Score</th>
+                    <th>Winner</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Filtered)
+                {
+                    <tr>
+                        <td class="strong">@r.SportName</td>
+                        <td>
+                            @r.HomeHouseName vs @r.AwayHouseName
+                            <div class="muted small">@r.MatchDate.ToString("MMM d, yyyy")</div>
+                        </td>
+                        <td class="score">@r.HomeScore – @r.AwayScore</td>
+                        <td>@WinnerOf(r)</td>
+                        <td><span class="badge @BadgeClass(r.Status)">@StatusLabel(r.Status)</span></td>
+                        <td class="actions">
+                            <a href="#" @onclick="() => OpenReview(r)" @onclick:preventDefault>@(r.Status == "Pending" ? "Review" : "View / edit")</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Filtered.Any())
+                {
+                    <tr><td colspan="6" class="empty">@(tab == "Pending" ? "Nothing is waiting for review." : "No results found.")</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* ================= Review / edit ================= *@
+@if (selected is not null)
+{
+    <div class="rv-backdrop" @onclick="Close">
+        <div class="rv-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <div class="rv-head">
+                <div>
+                    <h2>@selected.HomeHouseName vs @selected.AwayHouseName</h2>
+                    <p>@selected.SportName · @selected.MatchDate.ToString("MMM d, yyyy")</p>
+                </div>
+                <button type="button" class="rv-x" aria-label="Close" @onclick="Close">&times;</button>
+            </div>
+
+            <div class="rv-score">
+                <label>
+                    <span>@selected.HomeHouseName</span>
+                    <input type="number" min="0" @bind="homeScore" />
+                </label>
+                <span class="rv-dash">–</span>
+                <label>
+                    <span>@selected.AwayHouseName</span>
+                    <input type="number" min="0" @bind="awayScore" />
+                </label>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(selected.Notes))
+            {
+                <div class="rv-note"><strong>Coordinator notes</strong>@selected.Notes</div>
+            }
+
+            @if (selected.Status == "Returned" && !string.IsNullOrWhiteSpace(selected.Feedback))
+            {
+                <div class="rv-note warn"><strong>Your earlier feedback</strong>@selected.Feedback</div>
+            }
+
+            <label class="rv-field">
+                <span>Feedback to the coordinator (needed only when returning)</span>
+                <input type="text" maxlength="500" placeholder="What should be corrected?" @bind="feedback" @bind:event="oninput" />
+            </label>
+
+            @if (error is not null)
+            {
+                <div class="rv-error">@error</div>
+            }
+
+            <div class="rv-foot">
+                <button type="button" class="rv-danger" @onclick="DeleteSelected">Delete</button>
+                <div class="rv-foot-right">
+                    @if (selected.Status != "Returned")
+                    {
+                        <button type="button" class="btn-outline" @onclick="ReturnSelected">Return for revision</button>
+                    }
+                    <button type="button" class="btn-primary" @onclick="ApproveSelected">@(selected.Status == "Confirmed" ? "Save changes" : "Approve result")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ================= Record a result directly ================= *@
+@if (recording)
+{
+    <div class="rv-backdrop" @onclick="Close">
+        <div class="rv-modal" role="dialog" aria-modal="true" @onclick:stopPropagation>
+            <div class="rv-head">
+                <div>
+                    <h2>Record a result</h2>
+                    <p>For matches that have no result yet. It becomes official straight away.</p>
+                </div>
+                <button type="button" class="rv-x" aria-label="Close" @onclick="Close">&times;</button>
+            </div>
+
+            <label class="rv-field">
+                <span>Match</span>
+                <select @bind="recordKey">
+                    <option value="">@(openMatches.Any() ? "Select a match" : "No completed matches awaiting a result")</option>
+                    @foreach (var m in openMatches)
+                    {
+                        <option value="@m.Key">@m.Label</option>
+                    }
+                </select>
+            </label>
+
+            <div class="rv-score">
+                <label>
+                    <span>Home score</span>
+                    <input type="number" min="0" @bind="homeScore" />
+                </label>
+                <span class="rv-dash">–</span>
+                <label>
+                    <span>Away score</span>
+                    <input type="number" min="0" @bind="awayScore" />
+                </label>
+            </div>
+
+            @if (error is not null)
+            {
+                <div class="rv-error">@error</div>
+            }
+
+            <div class="rv-foot">
+                <span></span>
+                <div class="rv-foot-right">
+                    <button type="button" class="btn-outline" @onclick="Close">Cancel</button>
+                    <button type="button" class="btn-primary" @onclick="SaveRecorded">Save result</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
 
 @code {
+    private List<MatchResult> all = new();
+    private sealed record OpenMatch(string Key, string Label, DateTime Date, int MatchId,
+                                    string Sport, string Home, string Away, TimeSpan Start, TimeSpan? End, string? Venue, string? Category);
+    private List<OpenMatch> openMatches = new();
 
+    private string tab = "Pending";                 // Pending | Confirmed | Returned | "" (all)
+    private string Tab { get => tab; set => tab = value; }
+    private string SportFilter { get; set; } = "";
+
+    private MatchResult? selected;
+    private bool recording;
+    private string recordKey = "";
+    private int homeScore;
+    private int awayScore;
+    private string feedback = "";
+    private string? error;
+    private string? notice;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        all = await ResultService.GetAsync();
+        var withResult = all.Select(r => r.MatchId).ToHashSet();
+
+        // completed = marked Completed, or the match date has arrived
+        var schedule = await ScheduleService.GetAsync();
+        var list = schedule
+            .Where(m => m.Status != "Cancelled"
+                     && (m.Status == "Completed" || m.MatchDate.Date <= DateTime.Today)
+                     && !withResult.Contains(m.MatchId))
+            .Select(m => new OpenMatch($"m:{m.MatchId}", Describe(m.SportName, m.HomeHouseName, m.AwayHouseName, m.MatchDate),
+                                       m.MatchDate, m.MatchId, m.SportName, m.HomeHouseName, m.AwayHouseName,
+                                       m.StartTime, m.EndTime, m.Venue, m.Category))
+            .ToList();
+
+        // matches published on the Match Schedules calendar (approved announcements) that are already over
+        try
+        {
+            foreach (var a in await Announcements.GetCalendarEventsAsync())
+            {
+                if (a.EventDate is null || a.EventDate.Value.Date > DateTime.Today) continue;
+                if (string.IsNullOrWhiteSpace(a.Home) || string.IsNullOrWhiteSpace(a.Away)) continue;   // not a two-team match
+
+                var existing = schedule.FirstOrDefault(m => m.MatchDate.Date == a.EventDate.Value.Date
+                    && string.Equals(m.SportName, a.Sport, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(m.HomeHouseName, a.Home, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(m.AwayHouseName, a.Away, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null) continue;          // already listed above (or already has a result)
+
+                list.Add(new OpenMatch($"a:{a.Id}", Describe(a.Sport, a.Home!, a.Away!, a.EventDate.Value),
+                                       a.EventDate.Value, 0, a.Sport, a.Home!, a.Away!,
+                                       a.StartTime ?? TimeSpan.Zero, a.EndTime, a.Venue, a.Category));
+            }
+        }
+        catch (Exception) { /* announcements unavailable: the schedule rows above still show */ }
+
+        openMatches = list.OrderByDescending(m => m.Date).ToList();
+    }
+
+    private static string Describe(string sport, string home, string away, DateTime date)
+        => $"{sport} · {home} vs {away} · {date:MMM d, yyyy}";
+
+    private IEnumerable<string> Sports => all.Select(r => r.SportName).Distinct().OrderBy(s => s);
+
+    private List<MatchResult> Filtered => all
+        .Where(r => tab == "" || r.Status == tab)
+        .Where(r => string.IsNullOrEmpty(SportFilter) || r.SportName == SportFilter)
+        .ToList();
+
+    private int Count(string status) => all.Count(r => r.Status == status);
+    private void SetTab(string t) => tab = t;
+
+    private static string BadgeClass(string status) => status == "Confirmed" ? "badge-ok" : "badge-warn";
+    private static string StatusLabel(string status) => status switch
+    {
+        "Confirmed" => "Official",
+        "Returned" => "Returned",
+        _ => "Awaiting review"
+    };
+
+    private static string WinnerOf(MatchResult r)
+        => r.HomeScore == r.AwayScore ? "Draw" : (r.HomeScore > r.AwayScore ? r.HomeHouseName : r.AwayHouseName);
+
+    private void OpenReview(MatchResult r)
+    {
+        selected = r;
+        recording = false;
+        homeScore = r.HomeScore;
+        awayScore = r.AwayScore;
+        feedback = "";
+        error = null;
+    }
+
+    private void OpenRecord()
+    {
+        selected = null;
+        recording = true;
+        recordKey = "";
+        homeScore = 0;
+        awayScore = 0;
+        error = null;
+    }
+
+    private void Close() { selected = null; recording = false; error = null; }
+
+    private async Task ApproveSelected()
+    {
+        if (selected is null) return;
+        if (homeScore < 0 || awayScore < 0) { error = "Scores cannot be negative."; return; }
+
+        // saving the (possibly corrected) scores as confirmed records the official result;
+        // the leaderboard is calculated from confirmed results, so it updates by itself
+        var problem = await ResultService.SaveAsConfirmedAsync(selected.MatchId, homeScore, awayScore);
+        if (problem is not null) { error = problem; return; }
+
+        var label = $"{selected.HomeHouseName} vs {selected.AwayHouseName}";
+        Close();
+        await Load();
+        _ = Notify($"{label} is now official. The leaderboard was updated.");
+    }
+
+    private async Task ReturnSelected()
+    {
+        if (selected is null) return;
+        if (string.IsNullOrWhiteSpace(feedback)) { error = "Tell the coordinator what to correct."; return; }
+
+        await ResultService.ReturnForRevisionAsync(selected.ResultId, feedback);
+        var label = $"{selected.HomeHouseName} vs {selected.AwayHouseName}";
+        Close();
+        await Load();
+        _ = Notify($"{label} was returned to the coordinator.");
+    }
+
+    private async Task DeleteSelected()
+    {
+        if (selected is null) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Delete this result? The leaderboard will be recalculated.")) return;
+
+        await ResultService.DeleteAsync(selected.ResultId);
+        Close();
+        await Load();
+        _ = Notify("Result deleted.");
+    }
+
+    private async Task SaveRecorded()
+    {
+        var pick = openMatches.FirstOrDefault(m => m.Key == recordKey);
+        if (pick is null) { error = "Select a match."; return; }
+        if (homeScore < 0 || awayScore < 0) { error = "Scores cannot be negative."; return; }
+
+        var matchId = pick.MatchId;
+        if (matchId == 0)
+        {
+            // a published calendar event with no schedule row yet: create the row, then record against it
+            var (id, problem0) = await ScheduleService.EnsureMatchAsync(pick.Sport, pick.Home, pick.Away, pick.Date,
+                                                                        pick.Start, pick.End, pick.Venue, pick.Category);
+            if (id == 0) { error = problem0; return; }
+            matchId = id;
+        }
+
+        var problem = await ResultService.SaveAsConfirmedAsync(matchId, homeScore, awayScore);
+        if (problem is not null) { error = problem; return; }
+
+        Close();
+        await Load();
+        _ = Notify("Result recorded. The leaderboard was updated.");
+    }
+
+    private async Task Notify(string message)
+    {
+        notice = message;
+        StateHasChanged();
+        await Task.Delay(3200);
+        notice = null;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* page was closed */ }
+    }
 }

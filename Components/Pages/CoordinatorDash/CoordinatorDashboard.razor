@@ -1,0 +1,273 @@
+﻿@page "/coordinator/dashboard"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IRegistrationService Registrations
+@inject IMatchScheduleService Schedules
+@inject IMatchResultService MatchResults
+@inject IAnnouncementService AnnouncementService
+
+<PageTitle>Dashboard · Sports Up</PageTitle>
+
+<style>
+    .cd { color: #1d1d3b; }
+    .cd a { text-decoration: none; }
+    .cd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+    .cd-title { margin: 0; font-size: 1.875rem; font-weight: 700; line-height: 1.2; }
+    .cd-sub { margin: 6px 0 0; font-size: 14px; color: #6b6c88; }
+    .cd-btn { background: #7c5cf0; color: #fff !important; border-radius: 10px; padding: 11px 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    .cd-btn:hover { opacity: .9; }
+
+    .cd-banner {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px;
+        padding: 12px 16px; background: #f2effe; border: 1px solid #e4defa; border-radius: 10px;
+        font-size: 12px; color: #7c5cf0;
+    }
+    .cd-banner .cd-preview { color: #6b6c88; }
+
+    .cd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .cd-card {
+        background: #fff; border: 1px solid #e6e4f3; border-radius: 14px; min-width: 0;
+        box-shadow: 0 1px 3px rgba(21,23,58,.06), 0 4px 14px rgba(21,23,58,.04);
+    }
+    .cd-stat { padding: 18px 20px; }
+    .cd-stat-label { display: block; font-size: 12px; color: #6b6c88; }
+    .cd-stat-value { display: block; margin-top: 10px; font-size: 28px; font-weight: 700; line-height: 1.1; }
+    .cd-stat-note { display: block; margin-top: 8px; font-size: 11px; color: #6b6c88; }
+
+    .cd-grid { display: grid; gap: 18px; margin-bottom: 18px; align-items: start; }
+    .cd-grid.top { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+    .cd-grid.bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+    @@media (max-width: 1100px) { .cd-grid.top, .cd-grid.bottom { grid-template-columns: 1fr; } }
+
+    .cd-card-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 12px; }
+    .cd-card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .cd-link { font-size: 12px; font-weight: 500; color: #7c5cf0; }
+    .cd-link:hover { text-decoration: underline; }
+
+    .cd-table { width: calc(100% - 40px); margin: 0 20px 14px; border-collapse: collapse; }
+    .cd-table th {
+        padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .03em;
+        color: #6b6c88; background: #f6f5fd;
+    }
+    .cd-table td { padding: 14px 12px; font-size: 12px; border-bottom: 1px solid #eeeef5; }
+    .cd-table tbody tr:last-child td { border-bottom: 0; }
+    .cd-strong { font-weight: 600; }
+    .cd-muted { color: #6b6c88; }
+
+    .cd-list { padding: 0 20px 16px; }
+    .cd-ann { padding: 10px 0; border-bottom: 1px solid #eeeef5; }
+    .cd-ann:last-child { border-bottom: 0; }
+    .cd-tag { font-size: 9px; font-weight: 700; letter-spacing: .06em; color: #7c5cf0; }
+    .cd-ann-title { margin-top: 3px; font-size: 13px; font-weight: 600; }
+    .cd-ann-body { margin-top: 2px; font-size: 11.5px; color: #6b6c88; }
+    .cd-ann-foot { margin-top: 5px; font-size: 10px; color: #6b6c88; }
+
+    .cd-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; }
+    .cd-row-title { font-size: 14px; font-weight: 600; }
+    .cd-small { font-size: 11px; color: #6b6c88; }
+    .cd-chip { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 500; background: #ece9fd; color: #7c5cf0; }
+    .cd-score { display: flex; align-items: center; gap: 12px; }
+    .cd-score strong { font-size: 20px; font-weight: 700; }
+    .cd-note { margin: 8px 0 0; font-size: 11px; color: #6b6c88; }
+</style>
+
+<div class="cd">
+
+    <div class="cd-head">
+        <div>
+            <h1 class="cd-title">Dashboard</h1>
+            <p class="cd-sub">Manage your assigned sports and stay on top of every match.</p>
+        </div>
+        <a class="cd-btn" href="coordinator/announcements">+ Create announcement</a>
+    </div>
+
+    <div class="cd-banner">
+        <span>@Department department &nbsp;·&nbsp; @string.Join(" and ", assignedSports.Select(s => s.Name)) &nbsp;·&nbsp; Access limited to your assignments</span>
+        <span class="cd-preview">Live data</span>
+    </div>
+
+    <div class="cd-stats">
+        @foreach (var s in stats)
+        {
+            <div class="cd-card cd-stat">
+                <span class="cd-stat-label">@s.Label</span>
+                <span class="cd-stat-value">@s.Value</span>
+                <span class="cd-stat-note">@s.Note</span>
+            </div>
+        }
+    </div>
+
+    <div class="cd-grid top">
+        <div class="cd-card">
+            <div class="cd-card-head">
+                <h2>Upcoming matches</h2>
+                <a class="cd-link" href="coordinator/schedules">View schedules</a>
+            </div>
+            <table class="cd-table">
+                <thead>
+                    <tr><th>SPORT / CATEGORY</th><th>MATCH</th><th>DATE &amp; TIME</th><th>VENUE</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in upcoming)
+                    {
+                        <tr>
+                            <td>@m.SportCategory</td>
+                            <td>@m.Match</td>
+                            <td>@m.When</td>
+                            <td>@m.Venue</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="cd-card">
+            <div class="cd-card-head">
+                <h2>Recent announcements</h2>
+                <a class="cd-link" href="coordinator/announcements">View all</a>
+            </div>
+            <div class="cd-list">
+                @foreach (var a in announcements)
+                {
+                    <div class="cd-ann">
+                        <span class="cd-tag">@a.Tag</span>
+                        <div class="cd-ann-title">@a.Title</div>
+                        <div class="cd-ann-body">@a.Body</div>
+                        <div class="cd-ann-foot">@a.Audience</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="cd-grid bottom">
+        <div class="cd-card">
+            <div class="cd-card-head">
+                <h2>Assigned sports</h2>
+                <a class="cd-link" href="coordinator/my-sports">View sports</a>
+            </div>
+            <div class="cd-list">
+                @foreach (var s in assignedSports)
+                {
+                    <div class="cd-row">
+                        <div>
+                            <div class="cd-row-title">@s.Name</div>
+                            <div class="cd-small">@s.Detail</div>
+                        </div>
+                        <span class="cd-chip">@s.Participants participants</span>
+                    </div>
+                }
+                <p class="cd-note">Registrations are shown for your department and assigned sports only.</p>
+            </div>
+        </div>
+
+        <div class="cd-card">
+            <div class="cd-card-head">
+                <h2>Recent match results</h2>
+                <a class="cd-link" href="coordinator/results">View results</a>
+            </div>
+            <div class="cd-list">
+                @foreach (var r in results)
+                {
+                    <div class="cd-row">
+                        <div>
+                            <div class="cd-small">@r.SportCategory</div>
+                            <div class="cd-row-title">@r.Match</div>
+                        </div>
+                        <div class="cd-score">
+                            <strong>@r.Score</strong>
+                            <span class="cd-chip">@r.Status</span>
+                        </div>
+                    </div>
+                }
+                <p class="cd-note">Coordinator submits results · Admin confirms.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private record Stat(string Label, string Value, string Note);
+    private record UpcomingMatch(string SportCategory, string Match, string When, string Venue);
+    private record Ann(string Tag, string Title, string Body, string Audience);
+    private record AssignedSport(string Name, string Detail, int Participants);
+    private record Result(string SportCategory, string Match, string Score, string Status);
+
+    private List<Stat> stats = new();
+    private List<UpcomingMatch> upcoming = new();
+    private List<Ann> announcements = new();
+    private List<AssignedSport> assignedSports = new();
+    private List<Result> results = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Profile is null) return;
+
+        var sportIds = Profile.Sports.Select(s => s.SportId).ToList();
+        var regs = await Registrations.GetAsync(Profile.HouseId, sportIds);
+        var matches = (await Schedules.GetAsync(sportIds))
+            .Where(m => m.HomeHouseId == Profile.HouseId || m.AwayHouseId == Profile.HouseId)
+            .ToList();
+        var allResults = await MatchResults.GetAsync(sportIds);
+        var posted = (await AnnouncementService.GetAllAsync())
+            .Where(a => a.House == Profile.HouseName)
+            .Take(2)
+            .ToList();
+
+        var today = DateTime.Today;
+        var nextWeek = today.AddDays(7);
+        var next7 = matches.Count(m => m.Status == "Scheduled" && m.MatchDate.Date >= today && m.MatchDate.Date <= nextWeek);
+
+        stats = new()
+        {
+            new("Assigned sports",       Profile.Sports.Count.ToString("00"), "Admin-assigned sports"),
+            new("Total participants",    regs.Count(r => r.Status == "Approved").ToString(), "Across your assigned sports"),
+            new("Pending registrations", regs.Count(r => r.Status == "Pending").ToString("00"), "Verify and manage participation"),
+            new("Upcoming matches",      next7.ToString("00"), "In the next 7 days"),
+        };
+
+        upcoming = matches
+            .Where(m => m.Status == "Scheduled" && m.MatchDate.Date >= today)
+            .OrderBy(m => m.MatchDate).ThenBy(m => m.StartTime)
+            .Take(4)
+            .Select(m => new UpcomingMatch(
+                Label(m.SportName, m.Category),
+                $"{m.HomeHouseName} vs {m.AwayHouseName}",
+                m.MatchDate.ToString("MMM dd") + " · " + DateTime.Today.Add(m.StartTime).ToString("h:mm tt"),
+                m.Venue ?? "TBA"))
+            .ToList();
+
+        announcements = posted
+            .Select(a => new Ann(
+                a.HasEvent ? "MATCH / EVENT" : "GENERAL",
+                a.Title,
+                a.Body,
+                $"{a.House} · {a.Audience}"))
+            .ToList();
+
+        assignedSports = Profile.Sports
+            .Select(s => new AssignedSport(
+                s.Name,
+                s.CategoryName,
+                regs.Count(r => r.SportId == s.SportId && r.Status == "Approved")))
+            .ToList();
+
+        results = allResults
+            .Where(r => r.Status != "Returned")
+            .Take(2)
+            .Select(r => new Result(
+                r.SportName,
+                $"{r.HomeHouseName} vs {r.AwayHouseName}",
+                $"{r.HomeScore} – {r.AwayScore}",
+                r.Status == "Confirmed" ? "Final" : "Awaiting Admin"))
+            .ToList();
+    }
+
+    private static string Label(string sport, string? category)
+        => string.IsNullOrWhiteSpace(category) ? sport : $"{sport} · {category}";
+}

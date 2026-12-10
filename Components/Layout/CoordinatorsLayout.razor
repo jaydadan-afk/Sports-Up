@@ -1,0 +1,114 @@
+﻿@inherits LayoutComponentBase
+
+<style>
+    .cl-shell { display: flex; min-height: 100vh; background: #eeecf9; }
+    .cl-side {
+        position: fixed; top: 0; left: 0; bottom: 0; width: 240px; box-sizing: border-box;
+        background: #15173a; color: #d3d5ee; display: flex; flex-direction: column;
+        padding: 22px 14px 14px; overflow-y: auto; font-size: 13px;
+    }
+    .cl-brand { color: #fff; font-weight: 700; font-size: 18px; padding: 0 10px; }
+    .cl-brand-sub, .cl-label { font-size: 9px; letter-spacing: .08em; color: #7e80a8; padding: 0 10px; }
+    .cl-brand-sub { margin: 6px 0 22px; }
+    .cl-label { margin-bottom: 10px; }
+    .cl-menu { display: flex; flex-direction: column; gap: 2px; }
+    .cl-side a.cl-item {
+        display: flex; align-items: center; height: 40px; padding: 0 12px; box-sizing: border-box;
+        border-radius: 8px; color: #d3d5ee; font-weight: 500; text-decoration: none;
+    }
+    .cl-side a.cl-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .cl-side a.cl-item.active { background: #7c5cf0; color: #fff; font-weight: 600; }
+    .cl-access { margin-top: 22px; border: 1px dashed rgba(255,255,255,.18); border-radius: 10px; padding: 10px 12px; }
+    .cl-access-label { font-size: 9px; letter-spacing: .08em; color: #7e80a8; }
+    .cl-access-dept { margin-top: 4px; font-weight: 700; color: #fff; }
+    .cl-access-note { font-size: 10.5px; color: #9fa1c4; }
+    .cl-bottom { margin-top: auto; padding-top: 24px; }
+    .cl-profile { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; margin-bottom: 6px; color: #fff; }
+    .cl-pname { font-weight: 600; font-size: 12.5px; }
+    .cl-prole { font-size: 10.5px; color: #9fa1c4; }
+    .cl-side a.cl-item.cl-logout { height: 32px; font-size: 12px; }
+
+    .cl-main { margin-left: 240px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .cl-top {
+        height: 48px; background: #fff; border-bottom: 1px solid #d8d5ee; display: flex;
+        align-items: center; justify-content: space-between; padding: 0 28px; font-size: 12px; color: #6b6c88;
+    }
+    .cl-top-left { display: flex; align-items: center; gap: 14px; }
+    .cl-ay { background: #eeecf9; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; color: #1d1d3b; }
+    .cl-crumb { font-size: 10px; letter-spacing: .05em; }
+    .cl-content { flex: 1; padding: 22px 28px; }
+    .cl-foot { display: flex; justify-content: space-between; padding: 14px 28px 20px; font-size: 10px; color: #6b6c88; letter-spacing: .03em; }
+
+    #blazor-error-ui {
+        color-scheme: light only; background: lightyellow; bottom: 0; box-shadow: 0 -1px 2px rgba(0,0,0,.2);
+        display: none; left: 0; padding: .6rem 1.25rem .7rem; position: fixed; width: 100%; z-index: 1000;
+    }
+    #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .75rem; top: .5rem; }
+</style>
+
+<div class="cl-shell">
+    <aside class="cl-side">
+        <div class="cl-brand">SPORTS UP</div>
+        <div class="cl-brand-sub">INTRAMURALS MANAGEMENT</div>
+        <div class="cl-label">COORDINATOR PORTAL</div>
+
+        <nav class="cl-menu">
+            <NavLink class="cl-item" href="coordinator/dashboard" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <NavLink class="cl-item" href="coordinator/my-sports">Assigned Sports</NavLink>
+            <NavLink class="cl-item" href="coordinator/participants">Participants</NavLink>
+            <NavLink class="cl-item" href="coordinator/registrations">Registrations</NavLink>
+            <NavLink class="cl-item" href="coordinator/announcements">Announcements</NavLink>
+            <NavLink class="cl-item" href="coordinator/schedules">Match Schedules</NavLink>
+            <NavLink class="cl-item" href="coordinator/results">Match Results</NavLink>
+            <NavLink class="cl-item" href="coordinator/standings">Sport Standings</NavLink>
+            <NavLink class="cl-item" href="coordinator/profile">My Profile</NavLink>
+        </nav>
+
+        <div class="cl-access">
+            <div class="cl-access-label">YOUR ACCESS</div>
+            <div class="cl-access-dept">@Department</div>
+            <div class="cl-access-note">Assigned sports only</div>
+        </div>
+
+        <div class="cl-bottom">
+            <div class="cl-profile">
+                <div class="cl-pname">Sports Coordinator</div>
+                <div class="cl-prole">@Department department</div>
+            </div>
+            <NavLink class="cl-item cl-logout" href="login">Log out</NavLink>
+        </div>
+    </aside>
+
+    <div class="cl-main">
+        <header class="cl-top">
+            <div class="cl-top-left">
+                <select class="cl-ay">
+                    <option>AY 2026–2027</option>
+                    <option>AY 2025–2026</option>
+                </select>
+                <span>Sports Coordinator</span>
+            </div>
+            <span class="cl-crumb">SPORTS-UP &nbsp;/&nbsp; COORDINATOR PORTAL</span>
+        </header>
+
+        <div class="cl-content">
+            @Body
+        </div>
+
+        <footer class="cl-foot">
+            <span>SPORTS-UP · SPORTS COORDINATOR PORTAL</span>
+            <span>CONM &nbsp;·&nbsp; UNIFIED &nbsp;·&nbsp; MEDTECH &nbsp;·&nbsp; CAMS &nbsp;·&nbsp; IS</span>
+        </footer>
+    </div>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    // TODO: take the department from the signed-in coordinator instead of a constant.
+    private const string Department = "CONM";
+}

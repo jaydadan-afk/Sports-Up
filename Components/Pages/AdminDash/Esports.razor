@@ -1,0 +1,246 @@
+﻿@page "/admin/esports"
+@inject IJSRuntime JS
+
+<PageTitle>Esports · Sports Up</PageTitle>
+
+<div class="su-page">
+
+    <div class="su-head">
+        <div>
+            <h1 class="su-title">Esports</h1>
+            <p class="su-sub">Manage games, tournaments, and eligibility rules.</p>
+        </div>
+        <button type="button" class="su-btn" @onclick="OpenAdd">+ Add game</button>
+    </div>
+
+    @if (mode != "")
+    {
+        <div class="su-card su-formcard">
+            <div class="su-card-head">
+                <h2>@(mode == "add" ? "Add game" : "Edit game")</h2>
+                <button type="button" class="su-x" aria-label="Close" @onclick="CloseForm">&times;</button>
+            </div>
+
+            <div class="su-form">
+                <label>
+                    Game name
+                    <input type="text" @bind="draft.Name" @bind:event="oninput" placeholder="e.g. Valorant" />
+                </label>
+                <label>
+                    Platform
+                    <select @bind="draft.Platform">
+                        <option value="Mobile">Mobile</option>
+                        <option value="PC">PC</option>
+                    </select>
+                </label>
+                <label>
+                    Match format
+                    <input type="text" @bind="draft.Format" @bind:event="oninput" placeholder="e.g. Best of 3" />
+                </label>
+                <label>
+                    Team size
+                    <input type="text" @bind="draft.TeamSize" @bind:event="oninput" placeholder="e.g. 5 + 1 sub" />
+                </label>
+                <label>
+                    Status
+                    <select @bind="draft.Active">
+                        <option value="@true">Active</option>
+                        <option value="@false">Inactive</option>
+                    </select>
+                </label>
+
+                @if (error is not null)
+                {
+                    <div class="su-error su-full">@error</div>
+                }
+            </div>
+
+            <div class="su-form-foot">
+                <button type="button" class="su-btn-outline" @onclick="CloseForm">Cancel</button>
+                <button type="button" class="su-btn" @onclick="Save">@(mode == "add" ? "Add game" : "Save changes")</button>
+            </div>
+        </div>
+    }
+
+    <div class="su-bar">
+        <div class="su-filters">
+            <div class="su-search">
+                <span class="su-search-icon">&#8981;</span>
+                <input type="text" placeholder="Search games…" @bind="search" @bind:event="oninput" />
+            </div>
+            <select class="su-select" @bind="platform">
+                <option value="">All platforms</option>
+                <option value="Mobile">Mobile</option>
+                <option value="PC">PC</option>
+            </select>
+            <select class="su-select" @bind="status">
+                <option value="">All statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+        </div>
+        <button type="button" class="su-btn-outline" @onclick="ExportCsv">&#8595; Export</button>
+    </div>
+
+    <div class="su-card">
+        <div class="su-card-head">
+            <h2>Game directory</h2>
+            <span class="su-count">@Filtered.Count total</span>
+        </div>
+
+        <table class="su-table">
+            <thead>
+                <tr><th>Game</th><th>Platform</th><th>Format</th><th>Team size</th><th>Teams</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var g in Filtered)
+                {
+                    <tr>
+                        <td class="su-strong">@g.Name</td>
+                        <td>@g.Platform</td>
+                        <td class="su-muted">@g.Format</td>
+                        <td class="su-muted">@g.TeamSize</td>
+                        <td>@g.Teams</td>
+                        <td><span class="su-badge @(g.Active ? "su-ok" : "su-off")">@(g.Active ? "Active" : "Inactive")</span></td>
+                        <td class="su-actions">
+                            <a href="#" @onclick="() => OpenEdit(g)" @onclick:preventDefault>Edit</a>
+                            <span class="su-dot">·</span>
+                            <a href="#" class="su-danger" @onclick="() => Delete(g)" @onclick:preventDefault>Delete</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Filtered.Any())
+                {
+                    <tr><td colspan="7" class="su-empty">No games match your filters.</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="su-foot-row">
+            <span class="su-muted su-small">Showing @Filtered.Count of @games.Count games</span>
+        </div>
+    </div>
+
+    <div class="su-info-grid">
+        <div class="su-info">
+            <h3>Competition format</h3>
+            <p>Single elimination, best of 3 per match. Finals are best of 5.</p>
+            <a href="#" @onclick:preventDefault>Edit format</a>
+        </div>
+        <div class="su-info">
+            <h3>Player eligibility</h3>
+            <p>Only enrolled students of the house they represent. Each player may join one esports title.</p>
+            <a href="#" @onclick:preventDefault>Edit rules</a>
+        </div>
+        <div class="su-info">
+            <h3>Technical requirements</h3>
+            <p>Players bring their own device. The ICT lab provides stable internet and a PC for each Valorant team.</p>
+            <a href="#" @onclick:preventDefault>Edit requirements</a>
+        </div>
+    </div>
+</div>
+
+@if (notice is not null)
+{
+    <div class="su-toast">@notice</div>
+}
+
+@code {
+    private class Game
+    {
+        public string Name { get; set; } = "";
+        public string Platform { get; set; } = "Mobile";
+        public string Format { get; set; } = "Best of 3";
+        public string TeamSize { get; set; } = "5 + 1 sub";
+        public int Teams { get; set; }
+        public bool Active { get; set; } = true;
+    }
+
+    string search = "", platform = "", status = "";
+
+    // TODO: replace with a plain SQL query (SqlConnection / SqlCommand) against SportsUpDb.
+    readonly List<Game> games = new()
+    {
+        new() { Name = "Mobile Legends: Bang Bang", Platform = "Mobile", Format = "Best of 3", TeamSize = "5 + 1 sub", Teams = 6 },
+        new() { Name = "Valorant",                  Platform = "PC",     Format = "Best of 3", TeamSize = "5 + 1 sub", Teams = 4 },
+        new() { Name = "Call of Duty Mobile",       Platform = "Mobile", Format = "Best of 3", TeamSize = "5 + 1 sub", Teams = 2 },
+    };
+
+    // ----- form state -----
+    string mode = "";            // "", "add", "edit"
+    Game? editing;
+    Game draft = new();
+    string? error;
+    string? notice;
+
+    List<Game> Filtered => games
+        .Where(g => string.IsNullOrWhiteSpace(search) || g.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(g => platform == "" || g.Platform == platform)
+        .Where(g => status == "" || (status == "Active") == g.Active)
+        .ToList();
+
+    void OpenAdd()
+    {
+        draft = new Game();
+        editing = null; error = null; mode = "add";
+    }
+
+    void OpenEdit(Game g)
+    {
+        editing = g;
+        draft = new Game { Name = g.Name, Platform = g.Platform, Format = g.Format, TeamSize = g.TeamSize, Teams = g.Teams, Active = g.Active };
+        error = null; mode = "edit";
+    }
+
+    void CloseForm() { mode = ""; editing = null; error = null; }
+
+    void Save()
+    {
+        draft.Name = draft.Name.Trim();
+        draft.Format = draft.Format.Trim();
+        draft.TeamSize = draft.TeamSize.Trim();
+
+        if (draft.Name == "") { error = "Game name is required."; return; }
+        if (draft.Format == "") { error = "Match format is required."; return; }
+        if (draft.TeamSize == "") { error = "Team size is required."; return; }
+        if (games.Any(g => g != editing && g.Name.Equals(draft.Name, StringComparison.OrdinalIgnoreCase)))
+        { error = "A game with this name already exists."; return; }
+
+        if (mode == "add")
+        {
+            games.Add(draft);
+            search = ""; platform = ""; status = "";
+            _ = Notify($"{draft.Name} added.");
+        }
+        else if (editing is not null)
+        {
+            editing.Name = draft.Name;
+            editing.Platform = draft.Platform;
+            editing.Format = draft.Format;
+            editing.TeamSize = draft.TeamSize;
+            editing.Active = draft.Active;
+            _ = Notify($"{editing.Name} updated.");
+        }
+        CloseForm();
+    }
+
+    async Task Delete(Game g)
+    {
+        var warning = g.Teams > 0 ? $" It has {g.Teams} registered team(s)." : "";
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {g.Name}?{warning} This cannot be undone.")) return;
+
+        games.Remove(g);
+        if (editing == g) CloseForm();
+        _ = Notify($"{g.Name} deleted.");
+    }
+
+    async Task Notify(string message)
+    {
+        notice = message;
+        await Task.Delay(3000);
+        notice = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    void ExportCsv() { /* export Filtered to CSV */ }
+}

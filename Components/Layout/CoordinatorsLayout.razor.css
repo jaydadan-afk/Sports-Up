@@ -1,0 +1,247 @@
+/* Coordinator shell: same look as MainLayout + NavMenu (admin), with a different menu. */
+.shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.main {
+    margin-left: 240px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.topbar {
+    height: 48px;
+    background: #fff;
+    border-bottom: 1px solid var(--su-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    font-size: 12px;
+    color: var(--su-muted);
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.who {
+    color: var(--su-text);
+    font-weight: 500;
+}
+
+.ay-select {
+    background: var(--su-bg);
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font: inherit;
+    color: var(--su-text);
+}
+
+.content {
+    flex: 1;
+    padding: 22px 28px;
+}
+
+.foot {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 28px 20px;
+    font-size: 10px;
+    color: var(--su-muted);
+    letter-spacing: .03em;
+}
+
+/* ---------- sidebar ---------- */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 240px;
+    background: var(--su-sidebar);
+    color: var(--su-sidebar-text);
+    display: flex;
+    flex-direction: column;
+    padding: 22px 14px 14px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    font-size: 13px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 18px;
+    padding: 0 10px;
+}
+
+.sidebar ::deep .brand-icon {
+    color: var(--su-primary);
+}
+
+.brand-sub, .menu-label {
+    font-size: 9px;
+    letter-spacing: .08em;
+    color: #7e80a8;
+    padding: 0 10px;
+}
+
+.brand-sub {
+    margin: 6px 0 22px;
+}
+
+.menu-label {
+    margin-bottom: 10px;
+}
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sidebar ::deep .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    width: 100%;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--su-sidebar-text);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    outline: none;
+    transition: background .15s, color .15s;
+}
+
+    .sidebar ::deep .item:hover {
+        background: rgba(255,255,255,.07);
+        color: #fff;
+    }
+
+    .sidebar ::deep .item:focus-visible {
+        box-shadow: 0 0 0 2px rgba(124,92,240,.6);
+    }
+
+    .sidebar ::deep .item.active {
+        background: var(--su-primary);
+        color: #fff;
+        font-weight: 600;
+    }
+
+.sidebar ::deep .icon {
+    flex-shrink: 0;
+}
+
+.bottom {
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+.access {
+    border: 1px dashed rgba(255,255,255,.18);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+}
+
+.access-label {
+    font-size: 9px;
+    letter-spacing: .08em;
+    color: #7e80a8;
+}
+
+.access-dept {
+    margin-top: 4px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.access-note {
+    font-size: 10.5px;
+    color: #9fa1c4;
+}
+
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,.06);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    color: #fff;
+}
+
+.sidebar ::deep .profile-icon {
+    color: #b9a8ff;
+}
+
+.pname {
+    font-weight: 600;
+    font-size: 12.5px;
+}
+
+.prole {
+    font-size: 10.5px;
+    color: #9fa1c4;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0,0,0,.2);
+    display: none;
+    left: 0;
+    padding: .6rem 1.25rem .7rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: .75rem;
+        top: .5rem;
+    }
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.crumb {
+    font-size: 10px;
+    letter-spacing: .05em;
+    color: var(--su-muted);
+}
+
+.sidebar .access {
+    margin: 22px 0 0;
+}
+
+.sidebar ::deep .item.logout {
+    height: 32px;
+    font-size: 12px;
+    color: #c9cbe6;
+}

@@ -1,0 +1,97 @@
+﻿@page "/coordinator/standings"
+@layout CoordinatorsLayout
+@using SportsUp.Models
+@using SportsUp.Services.Interfaces
+@inject IHouseStandingService StandingsService
+
+<PageTitle>Sport Standings · Sports Up</PageTitle>
+
+<div class="rg">
+    <h1 class="rg-title">Sport Standings</h1>
+    <p class="rg-sub">Official standings from Admin-approved results. They update the moment the Admin approves a match.</p>
+
+    <div class="rg-banner">
+        <span>@Department &nbsp;·&nbsp; Overall leaderboard and your assigned sports</span>
+        <span class="rg-preview">@(lastUpdated is null ? "No official results yet" : "Updated " + lastUpdated.Value.ToString("MMM d, h:mm tt"))</span>
+    </div>
+
+    <div class="rg-card st-card">
+        <h2 class="st-title">Overall leaderboard</h2>
+        <div class="rg-table-wrap">
+            <table class="rg-table">
+                <thead>
+                    <tr><th>RANK</th><th>HOUSE</th><th>SPORTS</th><th>1ST</th><th>2ND</th><th>3RD</th><th>POINTS</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var h in overall)
+                    {
+                        <tr class="@(h.HouseId == Profile?.HouseId ? "st-mine" : "")">
+                            <td><span class="st-rank @(h.Rank == 1 ? "first" : "")">@h.Rank</span></td>
+                            <td><strong>@h.HouseName</strong></td>
+                            <td>@h.Events</td>
+                            <td>@h.P1</td>
+                            <td>@h.P2</td>
+                            <td>@h.P3</td>
+                            <td><strong>@h.Points</strong></td>
+                        </tr>
+                    }
+                    @if (overall.Count == 0)
+                    {
+                        <tr><td colspan="7" class="rg-empty">No houses to rank yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @foreach (var sport in MySports)
+    {
+        <div class="rg-card st-card">
+            <h2 class="st-title">@sport</h2>
+            <div class="rg-table-wrap">
+                <table class="rg-table">
+                    <thead>
+                        <tr><th>PLACE</th><th>HOUSE</th><th>PLAYED</th><th>W</th><th>D</th><th>L</th><th>POINTS</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in tables.Where(t => t.SportName == sport).OrderBy(t => t.Place))
+                        {
+                            <tr class="@(s.HouseId == Profile?.HouseId ? "st-mine" : "")">
+                                <td><span class="st-rank @(s.Place == 1 ? "first" : "")">@s.Place</span></td>
+                                <td><strong>@s.HouseName</strong></td>
+                                <td>@s.Played</td>
+                                <td>@s.Won</td>
+                                <td>@s.Drawn</td>
+                                <td>@s.Lost</td>
+                                <td><strong>@s.Points</strong></td>
+                            </tr>
+                        }
+                        @if (!tables.Any(t => t.SportName == sport))
+                        {
+                            <tr><td colspan="7" class="rg-empty">No official results for this sport yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private CoordinatorProfile? Profile { get; set; }
+
+    private string Department => Profile?.HouseName ?? "";
+
+    private List<HouseStanding> overall = new();
+    private List<SportStanding> tables = new();
+    private DateTime? lastUpdated;
+
+    private IEnumerable<string> MySports => Profile?.Sports.Select(s => s.Name) ?? Enumerable.Empty<string>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        overall = await StandingsService.GetOverallAsync();
+        tables = await StandingsService.GetSportStandingsAsync();
+        lastUpdated = await StandingsService.GetLastUpdatedAsync();
+    }
+}
